@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://evandeilton.github.io/gkwdist/
+    about: Function reference and vignettes.
+  - name: Regression models with covariates (gkwreg)
+    url: https://github.com/evandeilton/gkwreg/issues
+    about: Issues about regression modeling belong in gkwreg.

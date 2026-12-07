@@ -1,0 +1,36 @@
+name: Bug report
+description: A function errors, crashes, or returns a wrong value.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Numerical problems (wrong
+        densities, log-likelihoods, scores or Hessians) are especially welcome.
+  - type: textarea
+    id: reprex
+    attributes:
+      label: Reproducible example
+      description: |
+        A minimal example, ideally with `set.seed()` and simulated data.
+        For a suspected numerical error, comparing against the general GKw
+        routine at the constrained point helps a lot, e.g.
+        `llekw(c(2, 3, 2), x)` vs `llgkw(c(2, 3, 1, 0, 2), x)`.
+      render: r
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+      description: What you expected to happen and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: session
+    attributes:
+      label: Session info
+      description: Output of `sessionInfo()`.
+      render: text
+    validations:
+      required: true

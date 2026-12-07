@@ -1,0 +1,16 @@
+name: Question
+description: Ask how to use the package or interpret its output.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The theory vignette, `vignette("theory-gkwdist")`, answers many questions
+        about parameters, derivatives and model choice.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: Include a small reproducible example if it involves code.
+    validations:
+      required: true

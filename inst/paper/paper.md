@@ -8,7 +8,7 @@ tags:
 - maximum likelihood
 - analytical derivatives
 - RcppArmadillo
-date: "11 August 2026"
+date: "7 December 2026"
 output: pdf_document
 authors:
 - name: José Evandeilton Lopes
@@ -114,30 +114,40 @@ Beta regression, but both are regression packages exposing no reusable
 distribution-level derivative interface. `gamlss.dist` [@rigby2019] includes Beta
 variants, and `unitquantreg` [@unitquantreg] implements quantile regression for
 several unit-interval distributions. None covers the GKw hierarchy, and none
-exports analytical score and Hessian functions a user can pass to an optimiser.
+exports analytical score and Hessian functions a user can pass to an optimizer.
 
-`gkwdist` is deliberately the distribution layer only, and that split is not
-incidental. It was made during the review of `gkwreg` [@gkwreg] at the reviewers'
-request, to reduce that package's complexity and improve maintainability;
-`gkwreg` 2.0.0 moved its `d`/`p`/`q`/`r` functions here and now imports them,
-retaining regression with covariates and estimation through `TMB` [@tmb]. The
-separation leaves the densities and derivatives usable by anyone fitting a GKw
-model with `optim()`, `nlminb()`, or their own machinery. It also makes them
-independently testable, which is what made the componentwise audit described
-below possible.
+# Software Design
 
+`gkwdist` is deliberately the distribution layer only. The split was made during
+the review of `gkwreg` [@gkwreg], at the reviewers' request, to reduce that
+package's complexity; `gkwreg` 2.0.0 moved its `d`/`p`/`q`/`r` functions here and
+now imports them, retaining regression with covariates and estimation through
+`TMB` [@tmb]. The separation leaves the densities and derivatives usable by anyone
+fitting a GKw model with `optim()`, `nlminb()` or their own machinery, and makes
+them testable on their own.
 
-# Implementation and Validation
+The interface has two layers. The 28 `d`/`p`/`q`/`r` functions follow R's
+distribution conventions, with the sub-family name as suffix. The 21 likelihood
+functions `ll*`, `gr*` and `hs*` share the signature `(par, data)` and return the
+negative log-likelihood, its gradient and its Hessian, so they can be passed
+unchanged as the objective, gradient and Hessian arguments of R's optimizers.
+A further export, `gkwgetstartvalues()`, supplies moment-based starting values.
 
-The package exports 49 functions following R's distribution conventions:
-`d`/`p`/`q`/`r` for each sub-family, plus `ll`, `gr` and `hs` for the negative
-log-likelihood, its gradient and its Hessian. A further export,
-`gkwgetstartvalues()`, supplies moment-based starting values. The theory
+Each sub-family has its own compiled routines instead of calling the GKw code
+with fixed parameters. This avoids evaluating terms that are constant under the
+constraint and returns score vectors and Hessians of the sub-family's own
+dimension, at the cost of duplicated algebra across the seven families. The six
+Kumaraswamy-based families compute $\log v$, $\log w$ and $\log z$ with the same
+$\log(1-e^{u})$ helper, and all seven share the parameter and boundary checks in
+one header, so the numerical safeguards live in a single place. The theory
 vignette derives the score and observed information for each sub-family in full.
 
+# Validation and Performance
+
 Because every sub-family is the GKw distribution with parameters fixed, each
-specialised routine has an exact reference: the general GKw routine evaluated at
-the constrained point. The test suite exploits this. Every gradient component and
+specialized routine has an exact reference: the general GKw routine evaluated at
+the constrained point. The test suite exploits this, and it is what keeps the
+duplicated algebra consistent. Every gradient component and
 every Hessian entry is compared individually against both that reference and
 Richardson extrapolation [@numDeriv], rather than through an aggregate norm, over
 grids including the degenerate values $\gamma=1$, $\beta=1$, $\lambda=1$,
@@ -155,20 +165,20 @@ reproduce base R for the Beta and closed-form Kumaraswamy cases.
 At $n = 2\times10^{4}$ the analytical score is about 9 times faster than
 Richardson extrapolation and the analytical Hessian about 38 times faster, and
 supplying the analytical gradient roughly halves the time to convergence in full
-maximum likelihood fits. In a recovery study of 1,400 fits the optimiser reached
+maximum likelihood fits. In a recovery study of 1,400 fits the optimizer reached
 a log-likelihood at least as high as the one at the data-generating parameter in
 essentially every replicate, while individual estimates of the four- and
 five-parameter members were often far from their true values. This illustrates
 the weak identifiability of the larger models directly, and it is why the package
 is built to make the parsimonious members easy to fit and compare.
 
-# Research Impact
+# Research Impact Statement
 
 `gkwdist` is the computational foundation of `gkwreg` [@gkwreg], published in
 this journal, which declares it among its imports and relies on it for every
 density, distribution and quantile evaluation. The package has been on CRAN since
-November 2025 and downloaded more than 4,700 times, currently around 350 times a
-month. Development has proceeded publicly since October 2025 across five tagged
+November 2025 and downloaded more than 6,100 times, currently around 490 times a
+month. Development has proceeded publicly since October 2025 across eight tagged
 releases, with continuous integration, a changelog, contribution guidelines and
 an issue tracker.
 
