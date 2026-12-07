@@ -49,14 +49,14 @@
 <div class="section level2">
 <h2 id="getting-support-and-asking-questions">Getting support and asking questions<a class="anchor" aria-label="anchor" href="#getting-support-and-asking-questions"></a></h2>
 <ul><li>
-<strong>Questions about how to use the package</strong>: open a <a href="https://github.com/evandeilton/gkwdist/issues" class="external-link">GitHub issue</a> with the label <code>question</code>. Please include a small reproducible example.</li>
+<strong>Questions about how to use the package</strong>: open a <a href="https://github.com/evandeilton/gkwdist/issues/new/choose" class="external-link">GitHub issue</a> with the <em>Question</em> template. Please include a small reproducible example.</li>
 <li>
 <strong>Statistical background</strong>: the theory vignette, <code><a href="articles/theory-gkwdist.html">vignette("theory-gkwdist")</a></code>, derives the densities, score vectors, Hessians and the asymptotic covariance matrix for all seven sub-families. Most questions about what a parameter means or why a model behaves a certain way are answered there.</li>
 </ul><p>The maintainer aims to acknowledge new issues within two weeks. This is an academic project maintained by one person, so please be patient; an unanswered issue has not been ignored.</p>
 </div>
 <div class="section level2">
 <h2 id="reporting-a-bug">Reporting a bug<a class="anchor" aria-label="anchor" href="#reporting-a-bug"></a></h2>
-<p>Open an issue that includes:</p>
+<p>Open an issue with the <em>Bug report</em> template. It asks for:</p>
 <ol style="list-style-type: decimal"><li>A minimal reproducible example, ideally with <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> and simulated data rather than a private dataset.</li>
 <li>The output of <code><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo()</a></code>.</li>
 <li>What you expected and what happened instead.</li>
@@ -72,13 +72,14 @@
 </div>
 <div class="section level2">
 <h2 id="proposing-a-change">Proposing a change<a class="anchor" aria-label="anchor" href="#proposing-a-change"></a></h2>
+<p>Issues labeled <a href="https://github.com/evandeilton/gkwdist/labels/good%20first%20issue" class="external-link"><code>good first issue</code></a> and <a href="https://github.com/evandeilton/gkwdist/labels/help%20wanted" class="external-link"><code>help wanted</code></a> are a good place to start. For a larger change, open an issue first so the design can be agreed before you write the code.</p>
 <ol style="list-style-type: decimal"><li>Fork the repository and create a branch from <code>main</code>.</li>
 <li>Make your change, with tests.</li>
 <li>Run <code>devtools::test()</code> and <code>devtools::check()</code>; both must be clean.</li>
 <li>Open a pull request describing what changed and why.</li>
 </ol><div class="section level3">
 <h3 id="what-the-tests-must-cover">What the tests must cover<a class="anchor" aria-label="anchor" href="#what-the-tests-must-cover"></a></h3>
-<p>Derivative and density code has to be tested at <em>values</em>, not only at types and shapes. A test that asserts a density is numeric, has the right length, is non-negative and is finite passes even when the function returns zero everywhere; this is exactly how a defect survived until version 1.1.5. New numerical code is expected to be tested against an independent reference:</p>
+<p>Derivative and density code has to be tested at <em>values</em>, not only at types and shapes. A test that asserts a density is numeric, has the right length, is non-negative and is finite passes even when the function returns zero everywhere. New numerical code is expected to be tested against an independent reference:</p>
 <ul><li>densities: that they integrate to one, and that they equal the general GKw density at the constrained point;</li>
 <li>score and Hessian: componentwise, against both <code>numDeriv</code> and the general GKw routines;</li>
 <li>parameter grids: including the degenerate values <code>gamma = 1</code>, <code>beta = 1</code>, <code>lambda = 1</code> and <code>delta = 0</code>, and data containing observations near zero and one, which is where numerical formulations break down.</li>
@@ -88,13 +89,13 @@
 <h3 id="code-style">Code style<a class="anchor" aria-label="anchor" href="#code-style"></a></h3>
 <ul><li>R code follows the tidyverse style guide; documentation is written with roxygen2.</li>
 <li>C++ code targets C++17 and uses the numerically stable helpers in <code>src/utils.h</code> (<code>gkw_log1mexp()</code>, <code>safe_log()</code>, <code>safe_exp()</code>, <code>safe_pow()</code>). Do not introduce new helper names that collide with R’s <code>Rmath.h</code> API.</li>
-<li>Keep all likelihood computations in log space. Clamping an intermediate quantity such as <code>w = 1 - v^beta</code> to a small constant silently changes the function being optimised; use <code>gkw_log1mexp()</code> instead.</li>
+<li>Keep all likelihood computations in log space. Clamping an intermediate quantity such as <code>w = 1 - v^beta</code> to a small constant silently changes the function being optimized; use <code>gkw_log1mexp()</code> instead.</li>
 <li>Guards of the form <code>if (abs(p - 1) &gt; eps)</code> must never gate a mixed second derivative: differentiating once in <code>p</code> consumes the <code>(p - 1)</code> factor, so those terms survive at <code>p = 1</code>.</li>
 </ul></div>
 </div>
 <div class="section level2">
 <h2 id="scope">Scope<a class="anchor" aria-label="anchor" href="#scope"></a></h2>
-<p>gkwdist deliberately covers the distribution layer only: densities, distribution and quantile functions, random generation, and analytical likelihood derivatives. Regression modelling with covariates belongs in <a href="https://github.com/evandeilton/gkwreg" class="external-link">gkwreg</a>, which imports this package.</p>
+<p>gkwdist deliberately covers the distribution layer only: densities, distribution and quantile functions, random generation, and analytical likelihood derivatives. Regression modeling with covariates belongs in <a href="https://github.com/evandeilton/gkwreg" class="external-link">gkwreg</a>, which imports this package.</p>
 </div>
 <div class="section level2">
 <h2 id="governance">Governance<a class="anchor" aria-label="anchor" href="#governance"></a></h2>

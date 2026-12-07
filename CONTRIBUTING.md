@@ -7,8 +7,8 @@ handled.
 ## Getting support and asking questions
 
 - **Questions about how to use the package**: open a [GitHub
-  issue](https://github.com/evandeilton/gkwdist/issues) with the label
-  `question`. Please include a small reproducible example.
+  issue](https://github.com/evandeilton/gkwdist/issues/new/choose) with
+  the *Question* template. Please include a small reproducible example.
 - **Statistical background**: the theory vignette,
   [`vignette("theory-gkwdist")`](https://evandeilton.github.io/gkwdist/articles/theory-gkwdist.md),
   derives the densities, score vectors, Hessians and the asymptotic
@@ -22,7 +22,7 @@ unanswered issue has not been ignored.
 
 ## Reporting a bug
 
-Open an issue that includes:
+Open an issue with the *Bug report* template. It asks for:
 
 1.  A minimal reproducible example, ideally with
     [`set.seed()`](https://rdrr.io/r/base/Random.html) and simulated
@@ -51,6 +51,13 @@ A disagreement between these two is always a bug in one of them.
 
 ## Proposing a change
 
+Issues labeled
+[`good first issue`](https://github.com/evandeilton/gkwdist/labels/good%20first%20issue)
+and
+[`help wanted`](https://github.com/evandeilton/gkwdist/labels/help%20wanted)
+are a good place to start. For a larger change, open an issue first so
+the design can be agreed before you write the code.
+
 1.  Fork the repository and create a branch from `main`.
 2.  Make your change, with tests.
 3.  Run `devtools::test()` and `devtools::check()`; both must be clean.
@@ -61,9 +68,8 @@ A disagreement between these two is always a bug in one of them.
 Derivative and density code has to be tested at *values*, not only at
 types and shapes. A test that asserts a density is numeric, has the
 right length, is non-negative and is finite passes even when the
-function returns zero everywhere; this is exactly how a defect survived
-until version 1.1.5. New numerical code is expected to be tested against
-an independent reference:
+function returns zero everywhere. New numerical code is expected to be
+tested against an independent reference:
 
 - densities: that they integrate to one, and that they equal the general
   GKw density at the constrained point;
@@ -87,7 +93,7 @@ See `tests/testthat/test-boundary-derivatives.R` and
   `Rmath.h` API.
 - Keep all likelihood computations in log space. Clamping an
   intermediate quantity such as `w = 1 - v^beta` to a small constant
-  silently changes the function being optimised; use `gkw_log1mexp()`
+  silently changes the function being optimized; use `gkw_log1mexp()`
   instead.
 - Guards of the form `if (abs(p - 1) > eps)` must never gate a mixed
   second derivative: differentiating once in `p` consumes the `(p - 1)`
@@ -97,7 +103,7 @@ See `tests/testthat/test-boundary-derivatives.R` and
 
 gkwdist deliberately covers the distribution layer only: densities,
 distribution and quantile functions, random generation, and analytical
-likelihood derivatives. Regression modelling with covariates belongs in
+likelihood derivatives. Regression modeling with covariates belongs in
 [gkwreg](https://github.com/evandeilton/gkwreg), which imports this
 package.
 
