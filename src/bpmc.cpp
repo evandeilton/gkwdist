@@ -142,6 +142,7 @@ Rcpp::NumericVector dmc(
   // Initialize result with appropriate default
   arma::vec out(N);
   out.fill(log_prob ? R_NegInf : 0.0);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; i++) {
     // Extract recycled parameters
@@ -152,6 +153,7 @@ Rcpp::NumericVector dmc(
     
     // Validate parameters
     if (!check_bp_pars(gg, dd, ll)) {
+      bad_par = true;
       continue;
     }
     
@@ -220,6 +222,10 @@ Rcpp::NumericVector dmc(
     out(i) = log_prob ? log_pdf : safe_exp(log_pdf);
   }
   
+  if (bad_par) {
+    gkw_warning("dmc: invalid parameters");
+  }
+  
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
 }
 
@@ -275,6 +281,7 @@ Rcpp::NumericVector pmc(
   size_t N = std::max({q.n_elem, g_vec.n_elem, d_vec.n_elem, l_vec.n_elem});
   
   arma::vec out(N);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; i++) {
     // Extract recycled parameters
@@ -286,6 +293,7 @@ Rcpp::NumericVector pmc(
     // Validate parameters
     if (!check_bp_pars(gg, dd, ll)) {
       out(i) = NA_REAL;
+      bad_par = true;
       continue;
     }
     
@@ -330,9 +338,21 @@ Rcpp::NumericVector pmc(
     // changes, and neither does any upper tail with x^lambda <= 1/2.
     // LOG1MEXP_CROSSOVER is -log(2), the same crossover gkw_log1mexp() uses to
     // decide which of x^lambda and 1 - x^lambda a double can hold.
-    double log_xpow = ll * std::log(xx);
-    if (!lower_tail && log_xpow > LOG1MEXP_CROSSOVER) {
-      out(i) = gkw_pbeta(-std::expm1(log_xpow), dd + 1.0, gg, /*lower*/ true, log_p);
+    const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
+    double log_x = std::log(xx);
+    double log_xpow = ll * log_x;
+    if ((!lower_tail || log_p) && log_xpow > LOG1MEXP_CROSSOVER) {
+      // Reflect through I_y(g, d+1) = 1 - I_{1-y}(d+1, g) for both upper tail
+      // and log lower tail near 1, bridging subnormal 1 - x^lambda (including
+      // when ll * log(x) itself underflows) via log space.
+      double log_1m_xpow = (log_xpow > -DBL_MIN_NORMAL)
+          ? (std::log(ll) + std::log(-log_x))
+          : gkw_log1mexp(log_xpow);
+      if (log_1m_xpow < LOG_DBL_MIN) {
+        out(i) = gkw_pbeta_from_log(log_1m_xpow, dd + 1.0, gg, !lower_tail, log_p);
+      } else {
+        out(i) = gkw_pbeta(-std::expm1(log_xpow), dd + 1.0, gg, !lower_tail, log_p);
+      }
     } else if (log_xpow < LOG_DBL_MIN) {
       // x^lambda is a subnormal or 0 here and R::pbeta returned 0, yet
       // I_y(gamma, delta+1) is not small when gamma is: y^gamma is e^-46 at
@@ -348,6 +368,10 @@ Rcpp::NumericVector pmc(
       // form -- see the note on safe_pow() in utils.h.
       out(i) = gkw_pbeta(std::pow(xx, ll), gg, dd + 1.0, lower_tail, log_p);
     }
+  }
+  
+  if (bad_par) {
+    gkw_warning("pmc: NAs produced");
   }
   
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
@@ -404,6 +428,7 @@ Rcpp::NumericVector qmc(
   size_t N = std::max({p.n_elem, g_vec.n_elem, d_vec.n_elem, l_vec.n_elem});
   
   arma::vec out(N);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; i++) {
     // Extract recycled parameters
@@ -415,6 +440,7 @@ Rcpp::NumericVector qmc(
     // Validate parameters
     if (!check_bp_pars(gg, dd, ll)) {
       out(i) = NA_REAL;
+      bad_par = true;
       continue;
     }
     
@@ -446,14 +472,25 @@ Rcpp::NumericVector qmc(
     // x = y^(1/lambda) is ordinary for large lambda; gkw_log_qbeta_tiny()
     // carries y through the leading term of the incomplete beta there.
     double y = R::qbeta(pp, gg, dd + 1.0, lower_tail, log_p);
+    const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
     if (y > 0.5) {
-      double log_y = std::log1p(-R::qbeta(pp, dd + 1.0, gg, !lower_tail, log_p));
-      out(i) = std::exp(log_y / ll);
-    } else if (y < std::numeric_limits<double>::min()) {
+      double log_y, log_1my;
+      gkw_log_qbeta(pp, gg, dd + 1.0, lower_tail, log_p, log_y, log_1my);
+      if (log_1my < LOG_DBL_MIN) {
+        // log(y) = log(1 - exp(log_1my)) ~ -exp(log_1my); divide by ll in log space
+        out(i) = std::exp(-std::exp(log_1my - std::log(ll)));
+      } else {
+        out(i) = std::exp(log_y / ll);
+      }
+    } else if (y < DBL_MIN_NORMAL) {
       out(i) = std::exp(gkw_log_qbeta_tiny(pp, gg, dd + 1.0, lower_tail, log_p) / ll);
     } else {
       out(i) = std::pow(y, 1.0 / ll);
     }
+  }
+  
+  if (bad_par) {
+    gkw_warning("qmc: NAs produced");
   }
   
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
@@ -538,12 +575,14 @@ Rcpp::NumericVector rmc(
     // Generate U ~ Beta(γ, δ+1)
     double U = R::rbeta(gg, dd + 1.0);
     
-    // Transform: X = U^(1/λ)
+    // Transform: X = U^(1/λ) in log space (avoids 1/λ underflow for huge λ)
     double xval;
     if (ll == 1.0) {
       xval = U;
+    } else if (U <= 0.0) {
+      xval = 0.0;
     } else {
-      xval = safe_pow(U, 1.0 / ll);
+      xval = std::exp(std::log(U) / ll);
     }
     
     // Clamp to valid support
@@ -601,8 +640,7 @@ double llmc(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
-  if (x.n_elem < 1) return R_PosInf;
-  if (arma::any(x <= 0.0) || arma::any(x >= 1.0)) return R_PosInf;
+  if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0.0) || arma::any(x >= 1.0)) return R_PosInf;
   
   int n = x.n_elem;
 
@@ -695,6 +733,7 @@ double llmc(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
 Rcpp::NumericVector grmc(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 3) {
+    gkw_warning("Parameter vector must have at least 3 elements for Mc");
     return Rcpp::NumericVector(3, R_NaN);
   }
   
@@ -705,16 +744,19 @@ Rcpp::NumericVector grmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   
   // Validate parameters using consistent checker
   if (!check_bp_pars(gamma, delta, lambda)) {
+    gkw_warning("Invalid parameters in grmc");
     return Rcpp::NumericVector(3, R_NaN);
   }
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
   if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+    gkw_warning("Data must be strictly in (0,1) and non-empty for grmc");
     return Rcpp::NumericVector(3, R_NaN);
   }
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
+  const double nd = static_cast<double>(n);
   Rcpp::NumericVector grad(3, 0.0);
 
   // ψ via R::digamma at every argument. The former code substituted the
@@ -745,27 +787,22 @@ Rcpp::NumericVector grmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   double sum_log_v = 0.0;
   double sum_term_lambda = 0.0;
   
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     // Observations are used as given; see the note in llmc().
     double log_xi = std::log(x(i));
     sum_log_x += log_xi;
 
-    // v = 1 - x^λ, always via -expm1 of the same exponent that produces x^λ,
-    // so the two never drift apart. The former v = max(v, 1e-10) froze log(v)
-    // at -23.03: for x = 1 - 1e-15 the true log(v) is -34.28.
-    // log(v) goes through gkw_log1mexp() rather than log(-expm1(u)): the latter
-    // has to represent a number just below 1, which costs the whole value of
-    // log(v) once x^λ drops under 1.1e-16. This is the same term llmc()
-    // accumulates, and the two now agree bit for bit.
+    // v = 1 - x^λ in log space via gkw_log1mexp() so x^λ / v never divides
+    // tiny by tiny and matches llmc() bit for bit.
     double log_x_lambda = lambda * log_xi;
-    double x_lambda = std::exp(log_x_lambda);
-    double v = -std::expm1(log_x_lambda);
-    sum_log_v += gkw_log1mexp(log_x_lambda);
+    double log_v = gkw_log1mexp(log_x_lambda);
+    sum_log_v += log_v;
 
-    // Term for the λ gradient: x^λ log(x) / (1 - x^λ). It tends to -1/λ as
-    // x -> 1, so it carries its own ceiling; the former ±1e6 clamp truncated
-    // legitimate values once λ dropped below 1e-6.
-    sum_term_lambda += (x_lambda * log_xi) / v;
+    // Term for the λ gradient: x^λ log(x) / (1 - x^λ). Guarded on delta != 0
+    // so an extreme boundary term never forms 0 * Inf = NaN.
+    if (delta != 0.0) {
+      sum_term_lambda += log_xi * std::exp(log_x_lambda - log_v);
+    }
   }
   
   // =========================================================================
@@ -773,13 +810,21 @@ Rcpp::NumericVector grmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   // =========================================================================
   
   // ∂ℓ/∂γ = -n[ψ(γ) - ψ(γ+δ+1)] + λ·Σlog(x)
-  double d_gamma = -n * (digamma_gamma - digamma_gamma_delta_plus_1) + lambda * sum_log_x;
+  double d_gamma = -nd * (digamma_gamma - digamma_gamma_delta_plus_1) + lambda * sum_log_x;
   
   // ∂ℓ/∂δ = -n[ψ(δ+1) - ψ(γ+δ+1)] + Σlog(1-x^λ)
-  double d_delta = -n * (digamma_delta_plus_1 - digamma_gamma_delta_plus_1) + sum_log_v;
+  double d_delta = -nd * (digamma_delta_plus_1 - digamma_gamma_delta_plus_1) + sum_log_v;
   
   // ∂ℓ/∂λ = n/λ + γ·Σlog(x) - δ·Σ[x^λ*log(x)/(1-x^λ)]
-  double d_lambda = n / lambda + gamma * sum_log_x - delta * sum_term_lambda;
+  double d_lambda = nd / lambda + gamma * sum_log_x;
+  if (delta != 0.0) {
+    d_lambda -= delta * sum_term_lambda;
+  }
+  
+  if (!std::isfinite(d_gamma) || !std::isfinite(d_delta) || !std::isfinite(d_lambda)) {
+    gkw_warning("Gradient calculation produced non-finite values in grmc");
+    return Rcpp::NumericVector(3, R_NaN);
+  }
   
   // =========================================================================
   // Return NEGATIVE gradient (for minimization of negative log-likelihood)
@@ -824,6 +869,7 @@ Rcpp::NumericMatrix hsmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   
   // Validate parameter vector length
   if (par.size() < 3) {
+    gkw_warning("Parameter vector must have at least 3 elements for Mc");
     return nanHess;
   }
   
@@ -834,35 +880,21 @@ Rcpp::NumericMatrix hsmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   
   // Validate parameters using consistent checker
   if (!check_bp_pars(gamma, delta, lambda)) {
+    gkw_warning("Invalid parameters in hsmc");
     return nanHess;
   }
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
   if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+    gkw_warning("Data must be strictly in (0,1) and non-empty for hsmc");
     return nanHess;
   }
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
+  const double nd = static_cast<double>(n);
   Rcpp::NumericMatrix hess(3, 3);
 
-  // ψ' via R::trigamma at every argument, for the reason given in grmc():
-  // 1/z + 1/(2z²) drops the 1/(6z³) term and is wrong by 1.67e-07 at z = 100
-  // and by 3.25e-04 at z = 8. The three thresholds put three steps of that size
-  // into the Hessian, which is what the standard errors are read off; the
-  // largest step in H[γ,γ] between neighbouring γ near 100 falls from 1.22e-06
-  // to 5.38e-08 once the branch is gone.
-  //
-  // One regime is left worse and is worth naming: H[γ,γ] and H[δ,δ] subtract
-  // two ψ' values that agree to eleven digits when γ or δ reaches 1e12, so the
-  // result -- around 1.8e-23 -- can carry no better than 1e-04 relative in
-  // double precision whatever ψ' returns. The smooth asymptotic form used to
-  // land inside that band by luck; R::trigamma's rounding does not. The
-  // measured relative error there goes from 1.9e-05 to 7.2e-04, both inside
-  // the floor the subtraction imposes, while the same form was 5.1e-04 wrong
-  // and discontinuous at the far more plausible γ = 100.
-  double trigamma_gamma = R::trigamma(gamma);
-  double trigamma_delta_plus_1 = R::trigamma(delta + 1.0);
   double trigamma_gamma_plus_delta_plus_1 = R::trigamma(gamma + delta + 1.0);
 
   // Initialize accumulators for data-dependent terms
@@ -870,22 +902,25 @@ Rcpp::NumericMatrix hsmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   double sum_x_lambda_log_x_div_v = 0.0;
   double sum_lambda_term = 0.0;
   
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     // Observations are used as given; see the note in llmc().
     double log_xi = std::log(x(i));
     sum_log_x += log_xi;
 
-    // v = 1 - x^λ, as in grmc(): via -expm1 of the same exponent as x^λ, and
-    // no floor, so the Hessian tracks the objective into the upper tail.
+    // Evaluate ratios in log space so v*v never underflows prematurely when
+    // v < 1.5e-154 (matches hsgkw()).
     double log_x_lambda = lambda * log_xi;
-    double x_lambda = std::exp(log_x_lambda);
-    double v = -std::expm1(log_x_lambda);
+    double log_v = gkw_log1mexp(log_x_lambda);
 
     // Term for H[δ,λ]: Σ[x^λ*log(x)/(1-x^λ)]
-    sum_x_lambda_log_x_div_v += (x_lambda * log_xi) / v;
+    sum_x_lambda_log_x_div_v += log_xi * std::exp(log_x_lambda - log_v);
 
-    // Term for H[λ,λ]: Σ[x^λ*(log(x))²/(1-x^λ)²]
-    sum_lambda_term += x_lambda * (log_xi * log_xi) / (v * v);
+    // Term for H[λ,λ]: Σ[x^λ*(log(x))²/(1-x^λ)²], guarded on delta != 0.
+    // Fold 2*log(-log_xi) inside the single exp() so neither v*v underflows
+    // nor exp(-2*log_v) overflows prematurely when the product is finite.
+    if (delta != 0.0) {
+      sum_lambda_term += std::exp(log_x_lambda + 2.0 * std::log(-log_xi) - 2.0 * log_v);
+    }
   }
   
   // =========================================================================
@@ -893,22 +928,32 @@ Rcpp::NumericMatrix hsmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   // =========================================================================
   
   // H[γ,γ] = ∂²ℓ/∂γ² = -n[ψ'(γ) - ψ'(γ+δ+1)]
-  double H_gamma_gamma = -n * (trigamma_gamma - trigamma_gamma_plus_delta_plus_1);
+  double H_gamma_gamma = -nd * gkw_trigamma_diff(gamma, delta + 1.0);
   
   // H[γ,δ] = ∂²ℓ/∂γ∂δ = n·ψ'(γ+δ+1)
-  double H_gamma_delta = n * trigamma_gamma_plus_delta_plus_1;
+  double H_gamma_delta = nd * trigamma_gamma_plus_delta_plus_1;
   
   // H[γ,λ] = ∂²ℓ/∂γ∂λ = Σlog(x)
   double H_gamma_lambda = sum_log_x;
   
   // H[δ,δ] = ∂²ℓ/∂δ² = -n[ψ'(δ+1) - ψ'(γ+δ+1)]
-  double H_delta_delta = -n * (trigamma_delta_plus_1 - trigamma_gamma_plus_delta_plus_1);
+  double H_delta_delta = -nd * gkw_trigamma_diff(delta + 1.0, gamma);
   
   // H[δ,λ] = ∂²ℓ/∂δ∂λ = -Σ[x^λ*log(x)/(1-x^λ)]
   double H_delta_lambda = -sum_x_lambda_log_x_div_v;
   
   // H[λ,λ] = ∂²ℓ/∂λ² = -n/λ² - δ·Σ[x^λ*(log(x))²/(1-x^λ)²]
-  double H_lambda_lambda = -n / (lambda * lambda) - delta * sum_lambda_term;
+  double H_lambda_lambda = -nd / (lambda * lambda);
+  if (delta != 0.0) {
+    H_lambda_lambda -= delta * sum_lambda_term;
+  }
+  
+  if (!std::isfinite(H_gamma_gamma) || !std::isfinite(H_gamma_delta) ||
+      !std::isfinite(H_gamma_lambda) || !std::isfinite(H_delta_delta) ||
+      !std::isfinite(H_delta_lambda) || !std::isfinite(H_lambda_lambda)) {
+    gkw_warning("Hessian calculation produced non-finite values in hsmc");
+    return nanHess;
+  }
   
   // =========================================================================
   // Fill the Hessian matrix for NEGATIVE log-likelihood: -H

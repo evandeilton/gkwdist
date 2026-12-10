@@ -660,6 +660,9 @@ Rcpp::NumericVector rgkw(
   if (n < 0) {
     Rcpp::stop("rgkw: n must be non-negative");
   }
+  if (n == 0) {
+    return Rcpp::NumericVector(0);
+  }
 
   // Convert R vectors to Armadillo vectors
   arma::vec alpha_vec(alpha.begin(), alpha.size());
@@ -714,8 +717,11 @@ Rcpp::NumericVector rgkw(
     // log(vi)/lambda fell below -745 the inner one returned 0 and the draw came
     // out exactly 0. rgkw(1e5, 40, 2, 0.05, 0.5, 0.1) drew 2,579 zeros, none of
     // them from R::rbeta, and llgkw() rejected the sample it had just produced.
-    double log_w = std::log(vi) / l;
-    result(i) = std::exp(gkw_log_inv_link(log_w, b) / a);
+    double log_v   = std::log(vi);
+    double log_1mv = std::log1p(-vi);
+    double log_w   = log_v / l;
+    double log_1mw = gkw_log1mexp_pow(log_1mv, log_v, log_w, 1.0 / l);
+    result(i) = std::exp(gkw_log_inv_link_s(log_w, log_1mw, b) / a);
   }
   
   if (bad_par) {
@@ -754,6 +760,10 @@ Rcpp::NumericVector rgkw(
  */
 // [[Rcpp::export(.llgkw_cpp)]]
 double llgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
+  if (par.size() < 5) {
+    return R_PosInf;
+  }
+
   // Extract parameters
   double alpha = par[0];
   double beta = par[1];
@@ -769,44 +779,19 @@ double llgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Convert data to Armadillo vector
   arma::vec x = Rcpp::as<arma::vec>(data);
   
-  // Validate data support
-  //
-  // llgkw() returns the NEGATIVE log-likelihood, so an invalid point must be
-  // +Inf: the value optim() moves away from. Returning -Inf made data outside
-  // the open support the global minimum of the objective, and left llgkw() the
-  // only one of the seven families with that sign -- llbkw(), llkkw(), llekw(),
-  // llkw(), llmc() and llbeta() all return +Inf here. The practical damage was
-  // in comparing likelihoods rather than in optim(), which refuses to start at
-  // either infinity: on data holding a single 0, the GKw family won every
-  // selection by nll = -Inf and AIC = -Inf.
-  //
-  // has_nan() is part of the test: a NaN or NA compares false against both
-  // bounds, so it passed straight through and llgkw() returned NA where llbkw(),
-  // llkkw(), llekw() and llmc() return +Inf -- the value the help page promises
-  // for data that is not in (0, 1).
-  if (x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+  if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
     return R_PosInf;
   }
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
+  const double nd = static_cast<double>(n);
   
   // ---- Compute log-likelihood terms ----
   
   // Constant term: n * log(λαβ / B(γ, δ+1))
   double log_beta_term = R::lbeta(gamma, delta + 1);
-  double constant_term = n * (std::log(lambda) + std::log(alpha) + std::log(beta) - log_beta_term);
+  double constant_term = nd * (std::log(lambda) + std::log(alpha) + std::log(beta) - log_beta_term);
   
-  // ---- Accumulate the four data terms ----
-  //
-  // log(x^alpha) is alpha*log(x) directly. The former code went through
-  // vec_safe_log(vec_safe_pow(x, alpha)), a round trip that loses digits and
-  // that made llgkw() disagree with dgkw(), which already used std::log(x).
-  //
-  // Each coefficient is tested against zero before it multiplies its log. At
-  // the boundary of the support a log legitimately reaches -Inf, and a zero
-  // coefficient must then contribute nothing -- 0 * -Inf is NaN, which is how
-  // llgkw(c(1, 300, 1, 0, 1), c(.8,.85,.9,.95)) returned NaN for an exact
-  // 2609.84 with delta = 0.
   const double c1 = alpha - 1.0;
   const double c2 = beta - 1.0;
   const double c3 = gamma * lambda - 1.0;
@@ -814,7 +799,7 @@ double llgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   
   double term1 = 0.0, term2 = 0.0, term3 = 0.0, term4 = 0.0;
   
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
     double log_x_alpha, log_v, log_v_beta, log_w, log_w_lambda, log_z;
     gkw_log_chain(log_xi, alpha, beta, lambda,
@@ -826,8 +811,13 @@ double llgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
     if (c4 != 0.0) term4 += c4 * log_z;
   }
   
+  double loglike = constant_term + term1 + term2 + term3 + term4;
+  if (!std::isfinite(loglike)) {
+    return R_PosInf;
+  }
+  
   // Return negative log-likelihood
-  return -(constant_term + term1 + term2 + term3 + term4);
+  return -loglike;
 }
 
 
@@ -855,6 +845,11 @@ double llgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
  */
 // [[Rcpp::export(.grgkw_cpp)]]
 Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
+  if (par.size() < 5) {
+    gkw_warning("Parameter vector must have at least 5 elements for GKw");
+    return Rcpp::NumericVector(5, R_NaN);
+  }
+
   // Extract parameters
   double alpha = par[0];
   double beta = par[1];
@@ -864,21 +859,20 @@ Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   
   // Validate parameters
   if (!check_pars(alpha, beta, gamma, delta, lambda)) {
+    gkw_warning("Invalid parameters in grgkw");
     return Rcpp::NumericVector(5, R_NaN);
   }
   
   // Convert and validate data
-  //
-  // has_nan() is part of the test, as in llgkw(): without it NA data reached
-  // the loop and came back as a NaN vector under a warning that blamed the
-  // boundary of the support.
   arma::vec x = Rcpp::as<arma::vec>(data);
 
-  if (x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+  if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+    gkw_warning("Data must be strictly in (0,1) and non-empty for grgkw");
     return Rcpp::NumericVector(5, R_NaN);
   }
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
+  const double nd = static_cast<double>(n);
   Rcpp::NumericVector grad(5, 0.0);
   
   // ---- Compute gradient components ----
@@ -901,9 +895,9 @@ Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   //
   // As in llgkw(), a coefficient that is exactly zero never multiplies a log,
   // so a -Inf at the boundary of the support cannot become NaN.
-  double d_alpha  = n / alpha;
-  double d_beta   = n / beta;
-  double d_lambda = n / lambda;
+  double d_alpha  = nd / alpha;
+  double d_beta   = nd / beta;
+  double d_lambda = nd / lambda;
   double sum_log_w = 0.0, sum_log_z = 0.0;
   
   const double ca2 = (gamma * lambda - 1.0) * beta;   // alpha, w term
@@ -911,7 +905,7 @@ Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   const double cb1 = gamma * lambda - 1.0;            // beta,  w term
   const double cb2 = delta * lambda;                  // beta,  z term
   
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
     double log_x_alpha, log_v, log_v_beta, log_w, log_w_lambda, log_z;
     gkw_log_chain(log_xi, alpha, beta, lambda,
@@ -951,11 +945,11 @@ Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   }
   
   // dl/dgamma = -n[psi(g) - psi(g+d+1)] + lambda sum log(w)
-  double d_gamma = -n * (R::digamma(gamma) - R::digamma(gamma + delta + 1.0)) +
+  double d_gamma = -nd * (R::digamma(gamma) - R::digamma(gamma + delta + 1.0)) +
     lambda * sum_log_w;
   
   // dl/ddelta = -n[psi(d+1) - psi(g+d+1)] + sum log(z)
-  double d_delta = -n * (R::digamma(delta + 1.0) - R::digamma(gamma + delta + 1.0)) +
+  double d_delta = -nd * (R::digamma(delta + 1.0) - R::digamma(gamma + delta + 1.0)) +
     sum_log_z;
   
   d_lambda += gamma * sum_log_w;
@@ -1008,6 +1002,13 @@ Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
  */
 // [[Rcpp::export(.hsgkw_cpp)]]
 Rcpp::NumericMatrix hsgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
+  if (par.size() < 5) {
+    gkw_warning("Parameter vector must have at least 5 elements for GKw");
+    Rcpp::NumericMatrix nanH(5, 5);
+    nanH.fill(R_NaN);
+    return nanH;
+  }
+
   // Extract parameters
   double alpha  = par[0];
   double beta   = par[1];
@@ -1017,6 +1018,7 @@ Rcpp::NumericMatrix hsgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   
   // Validate parameters
   if (!check_pars(alpha, beta, gamma, delta, lambda)) {
+    gkw_warning("Invalid parameters in hsgkw");
     Rcpp::NumericMatrix nanH(5, 5);
     nanH.fill(R_NaN);
     return nanH;
@@ -1024,60 +1026,29 @@ Rcpp::NumericMatrix hsgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
-  if (x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+  if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+    gkw_warning("Data must be strictly in (0,1) and non-empty for hsgkw");
     Rcpp::NumericMatrix nanH(5, 5);
     nanH.fill(R_NaN);
     return nanH;
   }
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
+  const double nd = static_cast<double>(n);
   arma::mat H(5, 5, arma::fill::zeros);
   
   // ---- Constant terms (independent of observations) ----
-  
-  // H(λ,λ) from n*ln(λ): ∂²/∂λ² = -n/λ²
-  H(4, 4) += -n / (lambda * lambda);
-  
-  // H(α,α) from n*ln(α): ∂²/∂α² = -n/α²
-  H(0, 0) += -n / (alpha * alpha);
-  
-  // H(β,β) from n*ln(β): ∂²/∂β² = -n/β²
-  H(1, 1) += -n / (beta * beta);
-  
-  // H(γ,γ) from -n*ln(B(γ,δ+1)): involves trigamma
-  H(2, 2) += -n * (R::trigamma(gamma) - R::trigamma(gamma + delta + 1));
-  
-  // H(δ,δ) from -n*ln(B(γ,δ+1)): involves trigamma
-  H(3, 3) += -n * (R::trigamma(delta + 1) - R::trigamma(gamma + delta + 1));
-  
-  // H(γ,δ) = H(δ,γ): mixed derivative
-  H(2, 3) += n * R::trigamma(gamma + delta + 1);
+  H(4, 4) += -nd / (lambda * lambda);
+  H(0, 0) += -nd / (alpha * alpha);
+  H(1, 1) += -nd / (beta * beta);
+  H(2, 2) += -nd * gkw_trigamma_diff(gamma, delta + 1.0);
+  H(3, 3) += -nd * gkw_trigamma_diff(delta + 1.0, gamma);
+  H(2, 3) += nd * R::trigamma(gamma + delta + 1.0);
   H(3, 2) = H(2, 3);
   
-  // ---- Observation-dependent terms ----
-  //
-  // Built from the same log-space blocks as hskkw(), which is this Hessian at
-  // gamma = 1. The former code worked in linear space: it formed v, w and z as
-  // doubles, about a dozen safe_pow() calls per observation, and ratios such as
-  // (w''w - w'^2)/w^2 whose factors overflow long before the ratio is large. It
-  // returned NaN where llgkw(), grgkw() and every other family's Hessian are
-  // finite -- hsgkw(c(1, 200, 1.5, 2, 1), c(.1,.25,.4,.72,.99)) was all NaN while
-  // hskkw() at the same point agrees with numDeriv to 7.5e-8 -- and one path
-  // returned that NaN without a word.
-  //
-  // Per observation, with P = dlog(v)/dalpha, Q = dlog(w)/dalpha,
-  // R = dlog(w)/dbeta, U = dlog(z)/dalpha, V = dlog(z)/dbeta and
-  // W = dlog(z)/dlambda, the log-likelihood contributes
-  //
-  //   (alpha-1) log(x) + (beta-1) log(v) + (gamma*lambda-1) log(w) + delta log(z)
-  //
-  // so hskkw()'s blocks carry over with (lambda-1) replaced by gamma*lambda-1 on
-  // the log(w) term. gamma enters only through that coefficient, which gives
-  // the gamma row: d2l/dalpha dgamma = lambda*Q, d2l/dbeta dgamma = lambda*R,
-  // d2l/dgamma dlambda = log(w), and gamma*Q, gamma*R in the lambda column.
   const double c_w = gamma * lambda - 1.0;
 
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
 
     double log_x_alpha, log_v, log_v_beta, log_w, log_w_lambda, log_z;
@@ -1087,9 +1058,6 @@ Rcpp::NumericMatrix hsgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
     double log_v_beta_m1   = (beta - 1.0) * log_v;
     double log_w_lambda_m1 = (lambda - 1.0) * log_w;
 
-    // PS = -P*S, TPS = -P*S*T, TQ = T*Q and TR = T*R, with S = v^beta/w and
-    // T = w^lambda/z, each written as one exp() of a sum of logs so that
-    // neither ratio has to be representable on its own; see hskkw().
     double P   = -log_xi * std::exp(log_x_alpha - log_v);
     double PS  =  log_xi * std::exp(log_x_alpha + log_v_beta_m1 - log_w);
     double Q   =  beta * PS;
@@ -1103,36 +1071,70 @@ Rcpp::NumericMatrix hsgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
     double V   = -lambda * TR;
     double W   = -gkw_mul_small_log(log_w, log_v_beta, log_w_lambda - log_z);
 
-    double dP_dalpha = P * (log_xi - P);
-    double dQ_dalpha = Q * (log_xi - P + beta * P - Q);
-    double dQ_dbeta  = PS * (1.0 + beta * (log_v - R));
-    double dR_dbeta  = R * (log_v - R);
+    double phi1 = gkw_phi_1m_cu_over_1m1muc(log_x_alpha, beta, log_w);
+    double A1   = gkw_one_plus_t_over_1mexp(log_v_beta);
 
-    double dU_dalpha = -lambda * TQ * (lambda * Q - U + log_xi - P + beta * P - Q);
-    double dU_dbeta  = -lambda * (TQ * (lambda * R - V) +
-                                  TPS * (1.0 + beta * (log_v - R)));
-    double dU_dlambda = -TQ * (1.0 + lambda * (log_w - W));
-    double dV_dbeta  = -lambda * TR * (lambda * R - V + log_v - R);
-    double dV_dlambda = -TR * (1.0 + lambda * (log_w - W));
-    double dW_dlambda = W * (log_w - W);
+    if (beta != 1.0) {
+      double dP_dalpha = P * (log_xi - P);
+      H(0, 0) += (beta - 1.0) * dP_dalpha;
+    }
+    if (c_w != 0.0) {
+      double dQ_dalpha = (phi1 == 0.0) ? 0.0
+          : (beta * std::exp(log_x_alpha + 2.0 * std::log(-log_xi) +
+                             (beta - 2.0) * log_v - log_w) * phi1);
+      double dQ_dbeta = PS * A1;
+      double dR_dbeta = R * (log_v - R);
+      H(0, 0) += c_w * dQ_dalpha;
+      H(0, 1) += c_w * dQ_dbeta;
+      H(1, 1) += c_w * dR_dbeta;
+    }
+    if (delta != 0.0) {
+      double phi2 = gkw_phi_1m_cu_over_1m1muc(log_v_beta, lambda, log_z);
+      double A2   = gkw_one_plus_t_over_1mexp(log_w_lambda);
 
-    // alpha row
-    H(0, 0) += (beta - 1.0) * dP_dalpha + c_w * dQ_dalpha + delta * dU_dalpha;
-    H(0, 1) += P + c_w * dQ_dbeta + delta * dU_dbeta;
+      double u_a_bracket = (log_v_beta < LOG1MEXP_CROSSOVER)
+          ? (1.0 - std::exp(std::log(beta) + log_x_alpha - log_w) * phi2)
+          : (phi1 + std::exp(std::log(beta) + log_x_alpha - log_w +
+                             std::log(lambda) + log_v_beta - log_z));
+      double dU_dalpha = -lambda * beta *
+          std::exp(log_x_alpha + 2.0 * std::log(-log_xi) +
+                   (beta - 2.0) * log_v + log_w_lambda_m1 - log_z) *
+          u_a_bracket;
+
+      double dU_dbeta = (log_v_beta < LOG1MEXP_CROSSOVER)
+          ? (-lambda * TPS * (1.0 + (log_v_beta * std::exp(-log_w)) * phi2))
+          : (-lambda * (TQ * (lambda * R - V) + TPS * A1));
+
+      double dU_dlambda = -TQ * A2;
+
+      double dV_dbeta = (phi2 == 0.0) ? 0.0
+          : (lambda * std::exp(2.0 * gkw_log_neg_log1mexp(log_x_alpha, log_v) +
+                               log_v_beta + (lambda - 2.0) * log_w - log_z) *
+             phi2);
+
+      double dV_dlambda = -TR * A2;
+      double dW_dlambda = W * (log_w - W);
+
+      H(0, 0) += delta * dU_dalpha;
+      H(0, 1) += delta * dU_dbeta;
+      H(0, 4) += delta * dU_dlambda;
+      H(1, 1) += delta * dV_dbeta;
+      H(1, 4) += delta * dV_dlambda;
+      H(4, 4) += delta * dW_dlambda;
+    }
+
+    // Mixed derivatives that carry no vanishing factor
+    H(0, 1) += P;
     H(0, 2) += lambda * Q;
     H(0, 3) += U;
-    H(0, 4) += gamma * Q + delta * dU_dlambda;
+    H(0, 4) += gamma * Q;
 
-    // beta row
-    H(1, 1) += c_w * dR_dbeta + delta * dV_dbeta;
     H(1, 2) += lambda * R;
     H(1, 3) += V;
-    H(1, 4) += gamma * R + delta * dV_dlambda;
+    H(1, 4) += gamma * R;
 
-    // gamma, delta and lambda rows
     H(2, 4) += log_w;
     H(3, 4) += W;
-    H(4, 4) += delta * dW_dlambda;
   }
 
   // Only the upper triangle is accumulated above; mirror it
