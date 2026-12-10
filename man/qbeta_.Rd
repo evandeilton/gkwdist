@@ -60,10 +60,10 @@ by setting \eqn{\alpha = 1}, \eqn{\beta = 1}, and \eqn{\lambda = 1}.
 It is therefore also equivalent to the McDonald (Mc)/Beta Power distribution
 (\code{\link{qmc}}) with \eqn{\lambda = 1}.
 
-The function likely calls R's underlying \code{qbeta} function but ensures
-consistent parameter recycling and handling within the C++ environment,
-matching the style of other functions in the related families. Boundary
-conditions (p=0, p=1) are handled explicitly.
+The C++ implementation calls R's Mathlib \code{qbeta} while ensuring
+consistent parameter recycling and handling across all seven families in the
+package. Boundary conditions (\code{p = 0}, \code{p = 1}) are handled
+explicitly.
 }
 \examples{
 p <- c(0.1, 0.5, 0.9)

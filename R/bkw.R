@@ -85,7 +85,7 @@
 #'
 #' @seealso
 #' \code{\link{dgkw}} (parent distribution density),
-#' \code{\link{pbkw}}, \code{\link{qbkw}}, \code{\link{rbkw}} (other BKw functions),
+#' \code{\link{pbkw}}, \code{\link{qbkw}}, \code{\link{rbkw}} (other BKw functions)
 #'
 #' @examples
 #' x <- c(0.1, 0.3, 0.5, 0.7, 0.9)
@@ -132,7 +132,7 @@ dbkw <- function(x, alpha = 1, beta = 1, gamma = 1, delta = 0, log = FALSE) {
     as.logical(log),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, x)
+  .shape_like(out, x, alpha, beta, gamma, delta)
 }
 
 
@@ -256,7 +256,7 @@ pbkw <- function(q, alpha = 1, beta = 1, gamma = 1, delta = 0, lower.tail = TRUE
     as.logical(log.p),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, q)
+  .shape_like(out, q, alpha, beta, gamma, delta)
 }
 
 
@@ -397,7 +397,7 @@ qbkw <- function(p, alpha = 1, beta = 1, gamma = 1, delta = 0, lower.tail = TRUE
     as.logical(log.p),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, p)
+  .shape_like(out, p, alpha, beta, gamma, delta)
 }
 
 
@@ -429,13 +429,13 @@ qbkw <- function(p, alpha = 1, beta = 1, gamma = 1, delta = 0, lower.tail = TRUE
 #' @param delta Shape parameter \code{delta} >= 0. Can be a scalar or a vector.
 #'   Default: 0.0.
 #'
-#' @return A vector of length \code{n} containing random deviates from the BKw
-#'   distribution. The length of the result is determined by \code{n} and the
-#'   recycling rule applied to the parameters (\code{alpha}, \code{beta},
-#'   \code{gamma}, \code{delta}). An out-of-bound or missing parameter is an
-#'   error, not a return value: the wrapper stops with a message naming the
-#'   parameter. An infinite parameter is not currently intercepted there and
-#'   reaches the C++ layer, which treats it as invalid.
+#' @return A vector of length \code{n} (or \code{length(n)} if \code{length(n) > 1})
+#'   containing random deviates from the BKw distribution. Parameter vectors
+#'   (\code{alpha}, \code{beta}, \code{gamma}, \code{delta}) are recycled or
+#'   truncated to match the requested sample size. An out-of-bound or missing
+#'   parameter is an error, not a return value: the wrapper stops with a
+#'   message naming the parameter. An infinite parameter is not currently
+#'   intercepted there and reaches the C++ layer, which treats it as invalid.
 #'
 #' @details
 #' The generation method uses the relationship between the GKw distribution and the
@@ -484,7 +484,7 @@ qbkw <- function(p, alpha = 1, beta = 1, gamma = 1, delta = 0, lower.tail = TRUE
 #' @export
 rbkw <- function(n, alpha = 1, beta = 1, gamma = 1, delta = 0) {
   # Input validation
-  if (length(n) > 1) n <- length(n)
+  if (length(n) > 1L || (length(n) == 0L && is.numeric(n))) n <- length(n)
   # n = 0 is legal and yields numeric(0), as stats::rbeta(0, 2, 3) does.
   # Negative and missing n stay errors, which is also what base R does.
   # A size that does not fit an integer is rejected before as.integer()
@@ -717,7 +717,6 @@ llbkw <- function(par, data) {
 #' double-bounded random processes. *Journal of Hydrology*, *46*(1-2), 79-88.
 #' \doi{10.1016/0022-1694(80)90036-0}
 #'
-#' (Note: Specific gradient formulas might be derived or sourced from additional references).
 #'
 #' @seealso
 #' \code{\link{grgkw}} (parent distribution gradient),
@@ -836,7 +835,6 @@ grbkw <- function(par, data) {
 #' double-bounded random processes. *Journal of Hydrology*, *46*(1-2), 79-88.
 #' \doi{10.1016/0022-1694(80)90036-0}
 #'
-#' (Note: Specific Hessian formulas might be derived or sourced from additional references).
 #'
 #' @seealso
 #' \code{\link{hsgkw}} (parent distribution Hessian),

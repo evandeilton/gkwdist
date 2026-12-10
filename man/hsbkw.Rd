@@ -82,8 +82,6 @@ distributions. \emph{Journal of Statistical Computation and Simulation},
 Kumaraswamy, P. (1980). A generalized probability density function for
 double-bounded random processes. \emph{Journal of Hydrology}, \emph{46}(1-2), 79-88.
 \doi{10.1016/0022-1694(80)90036-0}
-
-(Note: Specific Hessian formulas might be derived or sourced from additional references).
 }
 \seealso{
 \code{\link{hsgkw}} (parent distribution Hessian),

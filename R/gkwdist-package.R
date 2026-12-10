@@ -30,7 +30,7 @@
 #' \subsection{Mathematical Specification}{
 #' The probability density function (PDF) of the GKw distribution with
 #' parameters \eqn{\theta = (\alpha, \beta, \gamma, \delta, \lambda)}
-#' (all positive) is:
+#' (\eqn{\alpha, \beta, \gamma, \lambda > 0} and \eqn{\delta \ge 0}) is:
 #' \deqn{f(x; \theta) = \frac{\lambda\alpha\beta x^{\alpha-1}}{B(\gamma, \delta + 1)}
 #' (1 - x^\alpha)^{\beta-1} [1 - (1 - x^\alpha)^\beta]^{\gamma\lambda-1}
 #' \{1 - [1 - (1 - x^\alpha)^\beta]^\lambda\}^\delta}

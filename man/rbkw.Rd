@@ -23,13 +23,13 @@ Default: 1.0.}
 Default: 0.0.}
 }
 \value{
-A vector of length \code{n} containing random deviates from the BKw
-distribution. The length of the result is determined by \code{n} and the
-recycling rule applied to the parameters (\code{alpha}, \code{beta},
-\code{gamma}, \code{delta}). An out-of-bound or missing parameter is an
-error, not a return value: the wrapper stops with a message naming the
-parameter. An infinite parameter is not currently intercepted there and
-reaches the C++ layer, which treats it as invalid.
+A vector of length \code{n} (or \code{length(n)} if \code{length(n) > 1})
+containing random deviates from the BKw distribution. Parameter vectors
+(\code{alpha}, \code{beta}, \code{gamma}, \code{delta}) are recycled or
+truncated to match the requested sample size. An out-of-bound or missing
+parameter is an error, not a return value: the wrapper stops with a
+message naming the parameter. An infinite parameter is not currently
+intercepted there and reaches the C++ layer, which treats it as invalid.
 }
 \description{
 Generates random deviates from the Beta-Kumaraswamy (BKw) distribution

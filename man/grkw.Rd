@@ -70,8 +70,6 @@ double-bounded random processes. \emph{Journal of Hydrology}, \emph{46}(1-2), 79
 Jones, M. C. (2009). Kumaraswamy's distribution: A beta-type distribution
 with some tractability advantages. \emph{Statistical Methodology}, \emph{6}(1), 70-81.
 \doi{10.1016/j.stamet.2008.04.001}
-
-(Note: Specific gradient formulas might be derived or sourced from additional references).
 }
 \seealso{
 \code{\link{grgkw}} (parent distribution gradient),

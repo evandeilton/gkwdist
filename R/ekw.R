@@ -3,16 +3,16 @@
 # ============================================================================#
 #
 # Wrapper functions for the EXPONENTIATED KUMARASWAMY (EKw) DISTRIBUTION.
-# C++ implementations are in src/mc.cpp
+# C++ implementations are in src/ekw.cpp
 #
 # Functions:
-#   - dekq: Probability density function (PDF)
-#   - pekq: Cumulative distribution function (CDF)
-#   - qekq: Quantile function (inverse CDF)
-#   - rekq: Random number generation
-#   - llekq: Negative log-likelihood
-#   - grekq: Gradient of negative log-likelihood
-#   - hsekq: Hessian of negative log-likelihood
+#   - dekw: Probability density function (PDF)
+#   - pekw: Cumulative distribution function (CDF)
+#   - qekw: Quantile function (inverse CDF)
+#   - rekw: Random number generation
+#   - llekw: Negative log-likelihood
+#   - grekw: Gradient of negative log-likelihood
+#   - hsekw: Hessian of negative log-likelihood
 # ============================================================================#
 
 #' @title Density of the Exponentiated Kumaraswamy (EKw) Distribution
@@ -67,8 +67,15 @@
 #' Kumaraswamy distribution.
 #'
 #' @references
-#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012). The exponentiated
-#' Kumaraswamy distribution. *Journal of the Franklin Institute*, *349*(3),
+#' Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013). The exponentiated
+#' Kumaraswamy distribution and its log-transform. *Brazilian Journal of
+#' Probability and Statistics*, *27*(1), 31-53.
+#' \doi{10.1214/11-BJPS149}
+#'
+#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012). General results
+#' for the Kumaraswamy-G distribution. *Journal of Statistical Computation and
+#' Simulation*, *82*(7), 951-979.
+#' \doi{10.1080/00949655.2011.562504}
 #'
 #' Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
 #' distributions. *Journal of Statistical Computation and Simulation*,
@@ -81,7 +88,7 @@
 #'
 #' @seealso
 #' \code{\link{dgkw}} (parent distribution density),
-#' \code{\link{pekw}}, \code{\link{qekw}}, \code{\link{rekw}} (other EKw functions),
+#' \code{\link{pekw}}, \code{\link{qekw}}, \code{\link{rekw}} (other EKw functions)
 #'
 #' @examples
 #' x <- c(0.1, 0.3, 0.5, 0.7, 0.9)
@@ -120,7 +127,7 @@ dekw <- function(x, alpha = 1, beta = 1, lambda = 1, log = FALSE) {
     as.logical(log),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, x)
+  .shape_like(out, x, alpha, beta, lambda)
 }
 
 
@@ -180,8 +187,15 @@ dekw <- function(x, alpha = 1, beta = 1, lambda = 1, log = FALSE) {
 #' \code{lower.tail} and \code{log.p} arguments appropriately.
 #'
 #' @references
-#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012). The exponentiated
-#' Kumaraswamy distribution. *Journal of the Franklin Institute*, *349*(3),
+#' Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013). The exponentiated
+#' Kumaraswamy distribution and its log-transform. *Brazilian Journal of
+#' Probability and Statistics*, *27*(1), 31-53.
+#' \doi{10.1214/11-BJPS149}
+#'
+#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012). General results
+#' for the Kumaraswamy-G distribution. *Journal of Statistical Computation and
+#' Simulation*, *82*(7), 951-979.
+#' \doi{10.1080/00949655.2011.562504}
 #'
 #'
 #' Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
@@ -196,7 +210,7 @@ dekw <- function(x, alpha = 1, beta = 1, lambda = 1, log = FALSE) {
 #'
 #' @seealso
 #' \code{\link{pgkw}} (parent distribution CDF),
-#' \code{\link{dekw}}, \code{\link{qekw}}, \code{\link{rekw}} (other EKw functions),
+#' \code{\link{dekw}}, \code{\link{qekw}}, \code{\link{rekw}} (other EKw functions)
 #'
 #' @examples
 #' q <- c(0.2, 0.5, 0.8)
@@ -237,7 +251,7 @@ pekw <- function(q, alpha = 1, beta = 1, lambda = 1, lower.tail = TRUE, log.p = 
     as.logical(log.p),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, q)
+  .shape_like(out, q, alpha, beta, lambda)
 }
 
 
@@ -300,8 +314,15 @@ pekw <- function(q, alpha = 1, beta = 1, lambda = 1, lower.tail = TRUE, log.p = 
 #' GKw quantile function (\code{\link{qgkw}}) evaluated with \eqn{\gamma=1, \delta=0}.
 #'
 #' @references
-#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012). The exponentiated
-#' Kumaraswamy distribution. *Journal of the Franklin Institute*, *349*(3),
+#' Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013). The exponentiated
+#' Kumaraswamy distribution and its log-transform. *Brazilian Journal of
+#' Probability and Statistics*, *27*(1), 31-53.
+#' \doi{10.1214/11-BJPS149}
+#'
+#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012). General results
+#' for the Kumaraswamy-G distribution. *Journal of Statistical Computation and
+#' Simulation*, *82*(7), 951-979.
+#' \doi{10.1080/00949655.2011.562504}
 #'
 #'
 #' Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
@@ -364,7 +385,7 @@ qekw <- function(p, alpha = 1, beta = 1, lambda = 1, lower.tail = TRUE, log.p = 
     as.logical(log.p),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, p)
+  .shape_like(out, p, alpha, beta, lambda)
 }
 
 
@@ -390,10 +411,10 @@ qekw <- function(p, alpha = 1, beta = 1, lambda = 1, lower.tail = TRUE, log.p = 
 #' @param lambda Shape parameter \code{lambda} > 0 (exponent parameter).
 #'   Can be a scalar or a vector. Default: 1.0.
 #'
-#' @return A vector of length \code{n} containing random deviates from the EKw
-#'   distribution. The length of the result is determined by \code{n} and the
-#'   recycling rule applied to the parameters (\code{alpha}, \code{beta},
-#'   \code{lambda}). An out-of-bound or missing parameter is an
+#' @return A vector of length \code{n} (or \code{length(n)} if \code{length(n) > 1})
+#'   containing random deviates from the EKw distribution. Parameter vectors
+#'   (\code{alpha}, \code{beta}, \code{lambda}) are recycled or truncated to
+#'   match the requested sample size. An out-of-bound or missing parameter is an
 #'   error, not a return value: the wrapper stops with a message naming the
 #'   parameter. An infinite parameter is not currently intercepted there and
 #'   reaches the C++ layer, which treats it as invalid.
@@ -413,8 +434,15 @@ qekw <- function(p, alpha = 1, beta = 1, lambda = 1, lower.tail = TRUE, log.p = 
 #' and applies the transformation above.
 #'
 #' @references
-#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012). The exponentiated
-#' Kumaraswamy distribution. *Journal of the Franklin Institute*, *349*(3),
+#' Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013). The exponentiated
+#' Kumaraswamy distribution and its log-transform. *Brazilian Journal of
+#' Probability and Statistics*, *27*(1), 31-53.
+#' \doi{10.1214/11-BJPS149}
+#'
+#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012). General results
+#' for the Kumaraswamy-G distribution. *Journal of Statistical Computation and
+#' Simulation*, *82*(7), 951-979.
+#' \doi{10.1080/00949655.2011.562504}
 #'
 #'
 #' Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
@@ -447,7 +475,7 @@ qekw <- function(p, alpha = 1, beta = 1, lambda = 1, lower.tail = TRUE, log.p = 
 #'
 #' @export
 rekw <- function(n, alpha = 1, beta = 1, lambda = 1) {
-  if (length(n) > 1) n <- length(n)
+  if (length(n) > 1L || (length(n) == 0L && is.numeric(n))) n <- length(n)
   # n = 0 is legal and yields numeric(0), as stats::rbeta(0, 2, 3) does.
   # Negative and missing n stay errors, which is also what base R does.
   # A size that does not fit an integer is rejected before as.integer()
@@ -508,7 +536,7 @@ rekw <- function(n, alpha = 1, beta = 1, lambda = 1) {
 #'
 #' @details
 #' The Exponentiated Kumaraswamy (EKw) distribution is the GKw distribution
-#' (\code{\link{dekw}}) with \eqn{\gamma=1} and \eqn{\delta=0}. Its probability
+#' (\code{\link{dgkw}}) with \eqn{\gamma=1} and \eqn{\delta=0}. Its probability
 #' density function (PDF) is:
 #' \deqn{
 #' f(x | \theta) = \lambda \alpha \beta x^{\alpha-1} (1 - x^\alpha)^{\beta-1} \bigl[1 - (1 - x^\alpha)^\beta \bigr]^{\lambda - 1}
@@ -530,8 +558,15 @@ rekw <- function(n, alpha = 1, beta = 1, lambda = 1) {
 #' Numerical stability is maintained similarly to \code{\link{llgkw}}.
 #'
 #' @references
-#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012). The exponentiated
-#' Kumaraswamy distribution. *Journal of the Franklin Institute*, *349*(3),
+#' Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013). The exponentiated
+#' Kumaraswamy distribution and its log-transform. *Brazilian Journal of
+#' Probability and Statistics*, *27*(1), 31-53.
+#' \doi{10.1214/11-BJPS149}
+#'
+#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012). General results
+#' for the Kumaraswamy-G distribution. *Journal of Statistical Computation and
+#' Simulation*, *82*(7), 951-979.
+#' \doi{10.1080/00949655.2011.562504}
 #'
 #'
 #' Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
@@ -647,8 +682,15 @@ llekw <- function(par, data) {
 #' of the general GKw gradient (\code{\link{grgkw}}) evaluated at \eqn{\gamma=1, \delta=0}.
 #'
 #' @references
-#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012). The exponentiated
-#' Kumaraswamy distribution. *Journal of the Franklin Institute*, *349*(3),
+#' Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013). The exponentiated
+#' Kumaraswamy distribution and its log-transform. *Brazilian Journal of
+#' Probability and Statistics*, *27*(1), 31-53.
+#' \doi{10.1214/11-BJPS149}
+#'
+#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012). General results
+#' for the Kumaraswamy-G distribution. *Journal of Statistical Computation and
+#' Simulation*, *82*(7), 951-979.
+#' \doi{10.1080/00949655.2011.562504}
 #'
 #'
 #' Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
@@ -661,7 +703,6 @@ llekw <- function(par, data) {
 #' double-bounded random processes. *Journal of Hydrology*, *46*(1-2), 79-88.
 #' \doi{10.1016/0022-1694(80)90036-0}
 #'
-#' (Note: Specific gradient formulas might be derived or sourced from additional references).
 #'
 #' @seealso
 #' \code{\link{grgkw}} (parent distribution gradient),
@@ -762,8 +803,15 @@ grekw <- function(par, data) {
 #' evaluated at \eqn{\gamma=1, \delta=0}. The exact analytical formulas are implemented directly.
 #'
 #' @references
-#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012). The exponentiated
-#' Kumaraswamy distribution. *Journal of the Franklin Institute*, *349*(3),
+#' Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013). The exponentiated
+#' Kumaraswamy distribution and its log-transform. *Brazilian Journal of
+#' Probability and Statistics*, *27*(1), 31-53.
+#' \doi{10.1214/11-BJPS149}
+#'
+#' Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012). General results
+#' for the Kumaraswamy-G distribution. *Journal of Statistical Computation and
+#' Simulation*, *82*(7), 951-979.
+#' \doi{10.1080/00949655.2011.562504}
 #'
 #'
 #' Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
@@ -776,7 +824,6 @@ grekw <- function(par, data) {
 #' double-bounded random processes. *Journal of Hydrology*, *46*(1-2), 79-88.
 #' \doi{10.1016/0022-1694(80)90036-0}
 #'
-#' (Note: Specific Hessian formulas might be derived or sourced from additional references).
 #'
 #' @seealso
 #' \code{\link{hsgkw}} (parent distribution Hessian),

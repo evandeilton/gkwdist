@@ -209,14 +209,32 @@ test_that("missing data give the documented value in every family", {
              llkkw(c(2, 3, 2, 1.2), y), llekw(c(2, 3, 1.2), y),
              llmc(c(1.5, 2, 1.2), y), llkw(c(2, 3), y), llbeta(c(2, 3), y))
   for (v in ll) expect_identical(v, Inf)
-  gr <- list(grgkw(c(2, 3, 1.5, 2, 1.2), y), suppressWarnings(grbkw(c(2, 3, 1.5, 2), y)),
-             suppressWarnings(grkkw(c(2, 3, 2, 1.2), y)), grekw(c(2, 3, 1.2), y),
-             grmc(c(1.5, 2, 1.2), y), grkw(c(2, 3), y), grbeta(c(2, 3), y))
-  for (v in gr) expect_true(all(is.nan(v)))
-  hs <- list(hsgkw(c(2, 3, 1.5, 2, 1.2), y), suppressWarnings(hsbkw(c(2, 3, 1.5, 2), y)),
-             suppressWarnings(hskkw(c(2, 3, 2, 1.2), y)), hsekw(c(2, 3, 1.2), y),
-             hsmc(c(1.5, 2, 1.2), y), hskw(c(2, 3), y), hsbeta(c(2, 3), y))
-  for (v in hs) expect_true(all(is.nan(v)))
+  gr_calls <- list(
+    function() grgkw(c(2, 3, 1.5, 2, 1.2), y),
+    function() grbkw(c(2, 3, 1.5, 2), y),
+    function() grkkw(c(2, 3, 2, 1.2), y),
+    function() grekw(c(2, 3, 1.2), y),
+    function() grmc(c(1.5, 2, 1.2), y),
+    function() grkw(c(2, 3), y),
+    function() grbeta(c(2, 3), y)
+  )
+  for (fn in gr_calls) {
+    expect_warning(v <- fn(), "strictly in \\(0,1\\)")
+    expect_true(all(is.nan(v)))
+  }
+  hs_calls <- list(
+    function() hsgkw(c(2, 3, 1.5, 2, 1.2), y),
+    function() hsbkw(c(2, 3, 1.5, 2), y),
+    function() hskkw(c(2, 3, 2, 1.2), y),
+    function() hsekw(c(2, 3, 1.2), y),
+    function() hsmc(c(1.5, 2, 1.2), y),
+    function() hskw(c(2, 3), y),
+    function() hsbeta(c(2, 3), y)
+  )
+  for (fn in hs_calls) {
+    expect_warning(v <- fn(), "strictly in \\(0,1\\)")
+    expect_true(all(is.nan(v)))
+  }
 })
 
 

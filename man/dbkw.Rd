@@ -88,7 +88,7 @@ double-bounded random processes. \emph{Journal of Hydrology}, \emph{46}(1-2), 79
 }
 \seealso{
 \code{\link{dgkw}} (parent distribution density),
-\code{\link{pbkw}}, \code{\link{qbkw}}, \code{\link{rbkw}} (other BKw functions),
+\code{\link{pbkw}}, \code{\link{qbkw}}, \code{\link{rbkw}} (other BKw functions)
 
 Other density functions:
 \code{\link[=dbeta_]{dbeta_()}},

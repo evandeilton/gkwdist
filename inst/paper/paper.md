@@ -25,8 +25,8 @@ affiliations:
 `gkwdist` provides the distribution layer of the Generalized Kumaraswamy (GKw)
 family [@carrasco2010] in R: densities, distribution and quantile functions,
 random generation, and exact analytical log-likelihoods, score vectors and
-Hessian matrices for the five-parameter GKw distribution and each of its seven
-nested sub-families. The analytical derivatives are what set it apart from
+Hessian matrices for the five-parameter GKw distribution and its six
+implemented nested sub-families (seven distributions in total). The analytical derivatives are what set it apart from
 existing implementations of these distributions. All routines are
 implemented in C++ through `RcppArmadillo` [@Eddelbuettel2014; @eddelbuettel2011]
 and evaluated entirely in log space, which keeps them accurate for data
@@ -86,8 +86,9 @@ in that form, so the score and Hessian stay accurate wherever the log-likelihood
 itself does.
 
 The family arises from the Kumaraswamy-G construction [@cordeiro2011;
-@nadarajah2012], and seven sub-families follow from parameter constraints
-(\autoref{tab:subfamilies}). The McDonald case recovers the generalized beta of
+@nadarajah2012], and six nested parametric sub-families (plus the degenerate
+Uniform(0,1) case at $\alpha=\beta=\gamma=\lambda=1, \delta=0$) follow from
+parameter constraints (\autoref{tab:subfamilies}). The McDonald case recovers the generalized beta of
 the first kind [@mcdonald1984], and the Beta distribution appears at
 $\alpha=\beta=\lambda=1$ as $\mathrm{Beta}(\gamma,\delta+1)$. The Kw, KKw and EKw
 members admit closed-form quantiles, so their random generation is direct

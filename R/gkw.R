@@ -155,7 +155,7 @@ dgkw <- function(x, alpha = 1, beta = 1, gamma = 1, delta = 0, lambda = 1, log =
     as.logical(log),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, x)
+  .shape_like(out, x, alpha, beta, gamma, delta, lambda)
 }
 
 
@@ -294,7 +294,7 @@ pgkw <- function(q, alpha = 1, beta = 1, gamma = 1, delta = 0, lambda = 1,
     as.logical(log.p),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, q)
+  .shape_like(out, q, alpha, beta, gamma, delta, lambda)
 }
 
 
@@ -445,7 +445,7 @@ qgkw <- function(p, alpha = 1, beta = 1, gamma = 1, delta = 0, lambda = 1,
     as.logical(log.p),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, p)
+  .shape_like(out, p, alpha, beta, gamma, delta, lambda)
 }
 
 
@@ -476,13 +476,14 @@ qgkw <- function(p, alpha = 1, beta = 1, gamma = 1, delta = 0, lambda = 1,
 #' @param lambda Shape parameter \code{lambda} > 0. Can be a scalar or a vector.
 #'   Default: 1.0.
 #'
-#' @return A vector of length \code{n} containing random deviates from the GKw
-#'   distribution. The length of the result is determined by \code{n} and the
-#'   recycling rule applied to the parameters (\code{alpha}, \code{beta},
-#'   \code{gamma}, \code{delta}, \code{lambda}). An out-of-bound or missing parameter is an
-#'   error, not a return value: the wrapper stops with a message naming the
-#'   parameter. An infinite parameter is not currently intercepted there and
-#'   reaches the C++ layer, which treats it as invalid.
+#' @return A vector of length \code{n} (or \code{length(n)} if \code{length(n) > 1})
+#'   containing random deviates from the GKw distribution. Parameter vectors
+#'   (\code{alpha}, \code{beta}, \code{gamma}, \code{delta}, \code{lambda})
+#'   are recycled or truncated to match the requested sample size. An
+#'   out-of-bound or missing parameter is an error, not a return value: the
+#'   wrapper stops with a message naming the parameter. An infinite parameter
+#'   is not currently intercepted there and reaches the C++ layer, which treats
+#'   it as invalid.
 #'
 #' @details
 #' The generation method relies on the transformation property: if
@@ -536,7 +537,7 @@ qgkw <- function(p, alpha = 1, beta = 1, gamma = 1, delta = 0, lambda = 1,
 #' @export
 rgkw <- function(n, alpha = 1, beta = 1, gamma = 1, delta = 0, lambda = 1) {
   # Input validation
-  if (length(n) > 1) n <- length(n)
+  if (length(n) > 1L || (length(n) == 0L && is.numeric(n))) n <- length(n)
   # n = 0 is legal and yields numeric(0), as stats::rbeta(0, 2, 3) does.
   # Negative and missing n stay errors, which is also what base R does.
   # A size that does not fit an integer is rejected before as.integer()
