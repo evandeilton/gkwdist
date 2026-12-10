@@ -25,7 +25,7 @@ family and its seven nested sub-models for bounded continuous data.
 
     <a class="navbar-brand me-2" href="index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -183,7 +183,7 @@ family and its seven nested sub-models for bounded continuous data.
 </tr>
 <tr>
 <td align="left"><strong>Beta</strong></td>
-<td align="center"><code>beta_</code></td>
+<td align="center"><code>beta</code></td>
 <td align="left"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>γ</mi><mo>,</mo><mi>δ</mi></mrow><annotation encoding="application/x-tex">\gamma, \delta</annotation></semantics></math></td>
 <td align="left">
 <code>dbeta_</code>, <code>pbeta_</code>, <code>qbeta_</code>, <code>rbeta_</code>, <code>llbeta</code>, <code>grbeta</code>, <code>hsbeta</code>
@@ -198,8 +198,8 @@ family and its seven nested sub-models for bounded continuous data.
 </tbody>
 </table>
 <p><strong>Note:</strong> Uniform is the degenerate 0-parameter case <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mi>β</mi><mo>=</mo><mi>γ</mi><mo>=</mo><mi>λ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\alpha = \beta = \gamma = \lambda = 1</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>δ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\delta = 0</annotation></semantics></math>. It has no dedicated functions in this package; use base R’s <code>dunif</code>, <code>punif</code>, <code>qunif</code>, <code>runif</code>, or call the GKw functions directly, e.g. <code>dgkw(x, 1, 1, 1, 0, 1)</code>.</p>
-<p><code>d*</code>, <code>p*</code>, <code>q*</code> and <code>r*</code> follow the base R convention. <code>ll*</code>, <code>gr*</code> and <code>hs*</code> take <code>(par, data)</code> and return the <strong>negative</strong> log-likelihood, score and Hessian, so they minimise directly under <code><a href="https://rdrr.io/r/stats/optim.html" class="external-link">optim()</a></code> and <code>hs*()</code> at the estimate <em>is</em> the observed information.</p>
-<p>Note the one irregular name: the Beta <code>d</code>/<code>p</code>/<code>q</code>/<code>r</code> keep a trailing underscore so they do not mask <code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">stats::dbeta</a></code>, but the likelihood trio does not — <code>llbeta</code>, not <code>llbeta_</code>.</p>
+<p><code>d*</code>, <code>p*</code>, <code>q*</code> and <code>r*</code> follow the base R convention. <code>ll*</code>, <code>gr*</code> and <code>hs*</code> take <code>(par, data)</code> and return the <strong>negative</strong> log-likelihood, score and Hessian, so they minimize directly under <code><a href="https://rdrr.io/r/stats/optim.html" class="external-link">optim()</a></code> and <code>hs*()</code> at the estimate <em>is</em> the observed information.</p>
+<p>Note the one irregular name: the Beta <code>d</code>/<code>p</code>/<code>q</code>/<code>r</code> functions keep a trailing underscore so they do not mask <code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">stats::dbeta</a></code>, while the likelihood trio and <code>gkwgetstartvalues(..., family = "beta")</code> use <code>beta</code> without an underscore (<code>llbeta</code>, <code>grbeta</code>, <code>hsbeta</code>).</p>
 </div>
 </div>
 <div class="section level2">
@@ -257,7 +257,8 @@ family and its seven nested sub-models for bounded continuous data.
 <li><p><strong>Cordeiro, G. M., &amp; de Castro, M. (2011).</strong> A new family of generalized distributions. <em>Journal of Statistical Computation and Simulation</em>, 81(7), 883-898. <a href="https://doi.org/10.1080/00949650903530745" class="external-link">doi:10.1080/00949650903530745</a></p></li>
 <li><p><strong>Kumaraswamy, P. (1980).</strong> A generalized probability density function for double-bounded random processes. <em>Journal of Hydrology</em>, 46(1-2), 79-88. <a href="https://doi.org/10.1016/0022-1694(80)90036-0" class="external-link">doi:10.1016/0022-1694(80)90036-0</a></p></li>
 <li><p><strong>Jones, M. C. (2009).</strong> Kumaraswamy’s distribution: A beta-type distribution with some tractability advantages. <em>Statistical Methodology</em>, 6(1), 70-81. <a href="https://doi.org/10.1016/j.stamet.2008.04.001" class="external-link">doi:10.1016/j.stamet.2008.04.001</a></p></li>
-<li><p><strong>Nadarajah, S., Cordeiro, G. M., &amp; Ortega, E. M. (2012).</strong> The exponentiated Kumaraswamy distribution. <em>Journal of the Franklin Institute</em>, 349(3), 1180-1214.</p></li>
+<li><p><strong>Lemonte, A. J., Barreto-Souza, W., &amp; Cordeiro, G. M. (2013).</strong> The exponentiated Kumaraswamy distribution and its log-transform. <em>Brazilian Journal of Probability and Statistics</em>, 27(1), 31-53. <a href="https://doi.org/10.1214/11-BJPS149" class="external-link">doi:10.1214/11-BJPS149</a></p></li>
+<li><p><strong>Nadarajah, S., Cordeiro, G. M., &amp; Ortega, E. M. M. (2012).</strong> General results for the Kumaraswamy-G distribution. <em>Journal of Statistical Computation and Simulation</em>, 82(7), 951-979. <a href="https://doi.org/10.1080/00949655.2011.562504" class="external-link">doi:10.1080/00949655.2011.562504</a></p></li>
 <li><p><strong>McDonald, J. B. (1984).</strong> Some generalized functions for the size distribution of income. <em>Econometrica</em>, 52(3), 647-663. <a href="https://doi.org/10.2307/1913469" class="external-link">doi:10.2307/1913469</a></p></li>
 <li><p><strong>Cordeiro, G. M., &amp; Brito, R. S. (2012).</strong> The beta power distribution. <em>Brazilian Journal of Probability and Statistics</em>, 26(1), 88-112. <a href="https://doi.org/10.1214/10-BJPS124" class="external-link">doi:10.1214/10-BJPS124</a></p></li>
 </ul>

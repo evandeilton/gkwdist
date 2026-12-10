@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,8 +44,22 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="gkwdist-development-version">gkwdist (development version)<a class="anchor" aria-label="anchor" href="#gkwdist-development-version"></a></h2>
-<ul><li>Shorter examples on the help pages of all seven families. Each shows what the function returns and checks it: the nesting identities, <code>p*()</code> as the integral of <code>d*()</code>, <code>q*()</code> inverting <code>p*()</code>, and the analytic gradients and Hessians against <code>numDeriv</code>. They run in under a second.</li>
+<h2 class="pkg-version" data-toc-text="1.1.8" id="gkwdist-118">gkwdist 1.1.8<a class="anchor" aria-label="anchor" href="#gkwdist-118"></a></h2>
+<div class="section level3">
+<h3 id="numerical-precision--bug-fixes-1-1-8">Numerical Precision &amp; Bug Fixes<a class="anchor" aria-label="anchor" href="#numerical-precision--bug-fixes-1-1-8"></a></h3>
+<ul><li>
+<strong>Cancellation-free analytical Hessians</strong> (<code>utils.h</code>, <code>gkw.cpp</code>, <code>bkw.cpp</code>, <code>kkw.cpp</code>, <code>ekw.cpp</code>, <code>bpmc.cpp</code>, <code>kw.cpp</code>, <code>beta_.cpp</code>): eliminated catastrophic cancellation (including sign flips on interior observations) in <code><a href="../reference/hsgkw.html">hsgkw()</a></code>, <code><a href="../reference/hsbkw.html">hsbkw()</a></code>, <code><a href="../reference/hskkw.html">hskkw()</a></code>, and <code><a href="../reference/hsekw.html">hsekw()</a></code> via exact Bernoulli and binomial-ratio helpers (<code>gkw_one_plus_t_over_1mexp()</code>, <code>gkw_phi_1m_cu_over_1m1muc()</code>), replaced <code>trigamma(a) - trigamma(a + s)</code> with a cancellation-free difference (<code>gkw_trigamma_diff()</code>), folded <code>2*log(-log x)</code> and <code>2*log(-log v)</code> inside single <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp()</a></code> calls to prevent premature overflow/underflow, and guarded all zero-coefficient products (<code>0 * Inf = NaN</code>).</li>
+<li>
+<strong>Beta log-space accuracy</strong> (<code>beta_.cpp</code>): switched <code><a href="../reference/dbeta_.html">dbeta_()</a></code>, <code><a href="../reference/llbeta.html">llbeta()</a></code>, and <code><a href="../reference/grbeta.html">grbeta()</a></code> from <code>log(1 - x)</code> to <code>log1p(-x)</code> to prevent precision loss near <code>x = 0</code> with large <code>delta</code>.</li>
+<li>
+<strong>Incomplete Beta &amp; McDonald tails</strong> (<code>utils.h</code>, <code>bpmc.cpp</code>): delegated <code>gkw_pbeta()</code> to TOMS-708 <code>basym</code> when both shapes are at least 100, improved <code>log_prefix</code> and continued-fraction factoring, fixed <code><a href="../reference/pmc.html">pmc()</a></code> log-scale upper-tail reflection and subnormal <code>lambda * log(x)</code> bridge, and fixed saturated tail reuse in <code><a href="../reference/qmc.html">qmc()</a></code> and <code>gkw_log_qbeta()</code>.</li>
+<li>
+<strong>Missing-data log-likelihood</strong> (<code>kkw.cpp</code>, <code>bkw.cpp</code>, <code>ekw.cpp</code>, <code>bpmc.cpp</code>): added explicit <code>has_nan()</code> guards so <code>llkkw(c(1, 1, 0, 1), c(0.5, NA))</code> returns <code>+Inf</code> instead of <code>0</code>.</li>
+<li>
+<strong><code><a href="../reference/gkwgetstartvalues.html">gkwgetstartvalues()</a></code> moments, validation, and RNG contract</strong> (<code>gkwinit.cpp</code>, <code>R/startvalues.R</code>): replaced 51-point Simpson density quadrature and the broken fallback formula with exact closed-form Beta, Mc, and Kw moments and 32-point Gauss-Legendre quantile-space quadrature for EKw, BKw, KKw, and GKw; fixed the inverted method-of-moments initial-point formula; exported C++ with <code>rng = false</code> so <code>.Random.seed</code> is never created; and added an R wrapper validating <code>x</code>, <code>family</code>, and <code>n_starts</code>.</li>
+<li>
+<strong>R contracts, namespace hygiene, and documentation</strong>: unified invalid parameter/data warnings across all seven families, fixed the spurious warning in <code>rgkw(0, numeric(0))</code>, added <code>r*(numeric(0))</code> support, extended <code>.shape_like()</code> to preserve <code>ts</code>, named matrices, and recycled parameter attributes, added <code>.onUnload()</code>, removed unused <code>graphics</code>, <code>sourceCpp</code>, and OpenMP flags, and corrected EKw references and DOIs (Lemonte et al. 2013; Nadarajah et al. 2012).</li>
+<li>Shorter examples on the help pages of all seven families. Each shows what the function returns and checks it: the nesting identities, <code>p*()</code> as the integral of <code>d*()</code>, <code>q*()</code> inverting <code>p*()</code>, and the analytic gradients and Hessians against <code>numDeriv</code>. They run in under a second.</li>
 <li>
 <code>d*()</code> returns densities in the subnormal range <code>[4.9e-324, 2.2e-308)</code> instead of 0, as <code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">stats::dbeta()</a></code> does.</li>
 <li>
@@ -56,6 +70,7 @@
 <code>q*(log.p = TRUE)</code> warns when a log-probability is above 0, as it already did for <code>p</code> outside <code>[0, 1]</code>.</li>
 <li>Warnings raised in the compiled code report the user’s call, such as <code>pgkw(0.5, Inf)</code>.</li>
 </ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.7" id="gkwdist-117">gkwdist 1.1.7<a class="anchor" aria-label="anchor" href="#gkwdist-117"></a></h2><p class="text-muted">CRAN release: 2026-09-27</p>
 <div class="section level3">

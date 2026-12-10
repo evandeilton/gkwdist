@@ -78,9 +78,6 @@ distribution with some tractability advantages. *Statistical
 Methodology*, *6*(1), 70-81.
 [doi:10.1016/j.stamet.2008.04.001](https://doi.org/10.1016/j.stamet.2008.04.001)
 
-(Note: Specific Hessian formulas might be derived or sourced from
-additional references).
-
 ## See also
 
 [`hsgkw`](https://evandeilton.github.io/gkwdist/reference/hsgkw.md)

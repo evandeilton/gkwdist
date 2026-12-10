@@ -78,10 +78,10 @@ distribution
 ([`qmc`](https://evandeilton.github.io/gkwdist/reference/qmc.md)) with
 \\\lambda = 1\\.
 
-The function likely calls R's underlying `qbeta` function but ensures
-consistent parameter recycling and handling within the C++ environment,
-matching the style of other functions in the related families. Boundary
-conditions (p=0, p=1) are handled explicitly.
+The C++ implementation calls R's Mathlib `qbeta` while ensuring
+consistent parameter recycling and handling across all seven families in
+the package. Boundary conditions (`p = 0`, `p = 1`) are handled
+explicitly.
 
 ## References
 

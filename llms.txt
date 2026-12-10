@@ -89,7 +89,7 @@ $`\gamma = 1`$, $`\delta = 0`$, $`\lambda = 1`$.
 | **Exponentiated Kumaraswamy** | `ekw` | $`\alpha, \beta, \lambda`$ | `dekw`, `pekw`, `qekw`, `rekw`, `llekw`, `grekw`, `hsekw` |
 | **McDonald (Beta Power)** | `mc` | $`\gamma, \delta, \lambda`$ | `dmc`, `pmc`, `qmc`, `rmc`, `llmc`, `grmc`, `hsmc` |
 | **Kumaraswamy** | `kw` | $`\alpha, \beta`$ | `dkw`, `pkw`, `qkw`, `rkw`, `llkw`, `grkw`, `hskw` |
-| **Beta** | `beta_` | $`\gamma, \delta`$ | `dbeta_`, `pbeta_`, `qbeta_`, `rbeta_`, `llbeta`, `grbeta`, `hsbeta` |
+| **Beta** | `beta` | $`\gamma, \delta`$ | `dbeta_`, `pbeta_`, `qbeta_`, `rbeta_`, `llbeta`, `grbeta`, `hsbeta` |
 | **Uniform** | — | *(none)* | *(none — degenerate case)* |
 
 **Note:** Uniform is the degenerate 0-parameter case
@@ -100,14 +100,15 @@ e.g. `dgkw(x, 1, 1, 1, 0, 1)`.
 
 `d*`, `p*`, `q*` and `r*` follow the base R convention. `ll*`, `gr*` and
 `hs*` take `(par, data)` and return the **negative** log-likelihood,
-score and Hessian, so they minimise directly under
+score and Hessian, so they minimize directly under
 [`optim()`](https://rdrr.io/r/stats/optim.html) and `hs*()` at the
 estimate *is* the observed information.
 
-Note the one irregular name: the Beta `d`/`p`/`q`/`r` keep a trailing
-underscore so they do not mask
-[`stats::dbeta`](https://rdrr.io/r/stats/Beta.html), but the likelihood
-trio does not — `llbeta`, not `llbeta_`.
+Note the one irregular name: the Beta `d`/`p`/`q`/`r` functions keep a
+trailing underscore so they do not mask
+[`stats::dbeta`](https://rdrr.io/r/stats/Beta.html), while the
+likelihood trio and `gkwgetstartvalues(..., family = "beta")` use `beta`
+without an underscore (`llbeta`, `grbeta`, `hsbeta`).
 
 ## Quick start
 
@@ -188,9 +189,15 @@ sheet before writing `par` by hand.
   Methodology*, 6(1), 70-81.
   [doi:10.1016/j.stamet.2008.04.001](https://doi.org/10.1016/j.stamet.2008.04.001)
 
-- **Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012).** The
-  exponentiated Kumaraswamy distribution. *Journal of the Franklin
-  Institute*, 349(3), 1180-1214.
+- **Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013).** The
+  exponentiated Kumaraswamy distribution and its log-transform.
+  *Brazilian Journal of Probability and Statistics*, 27(1), 31-53.
+  [doi:10.1214/11-BJPS149](https://doi.org/10.1214/11-BJPS149)
+
+- **Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012).** General
+  results for the Kumaraswamy-G distribution. *Journal of Statistical
+  Computation and Simulation*, 82(7), 951-979.
+  [doi:10.1080/00949655.2011.562504](https://doi.org/10.1080/00949655.2011.562504)
 
 - **McDonald, J. B. (1984).** Some generalized functions for the size
   distribution of income. *Econometrica*, 52(3), 647-663.

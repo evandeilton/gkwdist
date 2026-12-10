@@ -83,9 +83,15 @@ evaluated with \\\gamma=1, \delta=0\\.
 
 ## References
 
-Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012). The
-exponentiated Kumaraswamy distribution. *Journal of the Franklin
-Institute*, *349*(3),
+Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013). The
+exponentiated Kumaraswamy distribution and its log-transform. *Brazilian
+Journal of Probability and Statistics*, *27*(1), 31-53.
+[doi:10.1214/11-BJPS149](https://doi.org/10.1214/11-BJPS149)
+
+Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012). General
+results for the Kumaraswamy-G distribution. *Journal of Statistical
+Computation and Simulation*, *82*(7), 951-979.
+[doi:10.1080/00949655.2011.562504](https://doi.org/10.1080/00949655.2011.562504)
 
 Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
 distributions. *Journal of Statistical Computation and Simulation*,

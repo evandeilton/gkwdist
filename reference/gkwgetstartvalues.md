@@ -1,10 +1,10 @@
 # Estimate Distribution Parameters Using Method of Moments
 
-Estimates parameters for various distribution families from the
-Generalized Kumaraswamy family using the method of moments. The
-implementation is optimized for numerical stability and computational
-efficiency through Nelder-Mead optimization and adaptive numerical
-integration.
+Estimates starting parameters for any distribution in the Generalized
+Kumaraswamy family using the method of moments. Closed-form raw moments
+are used for the Beta, McDonald, and Kumaraswamy sub-families, and
+32-point Gauss-Legendre quadrature in quantile space is used for EKw,
+BKw, KKw, and GKw, optimized via multi-start Nelder-Mead.
 
 ## Usage
 
@@ -16,85 +16,84 @@ gkwgetstartvalues(x, family = "gkw", n_starts = 5L)
 
 - x:
 
-  Numeric vector of observations. All values must be in the open
-  interval (0,1). Values outside it – including exact 0 and exact 1 –
-  are truncated to the interval so that a single boundary observation
-  does not abort a fit, and a warning naming the number of truncated
-  observations and their observed range is issued. Truncation shifts
-  every sample moment and therefore every estimate returned, so treat
-  the warning as a signal to check the scale of the data rather than as
-  noise: values such as 5 or -3 usually mean a percentage or 0-100 scale
-  that has to be rescaled first. `NA` and non-finite values are dropped
-  without a warning.
+  Numeric vector of observations. All values must lie in the open
+  interval \\(0, 1)\\. Values outside it — including exact 0 and exact 1
+  — are clamped to \\\[10^{-10}, 1 - 10^{-10}\]\\ so that a single
+  boundary observation does not abort a fit, and a warning naming the
+  number of clamped observations and their observed range is issued.
+  Clamping shifts every sample moment and therefore every returned
+  estimate, so treat the warning as a signal to check the scale of the
+  data (for example, percentage or 0–100 scales must be rescaled first).
+  `NA` and non-finite values are dropped without a warning.
 
 - family:
 
   Character string specifying the distribution family. Valid options
-  are: `"gkw"` (Generalized Kumaraswamy - 5 parameters), `"bkw"`
-  (Beta-Kumaraswamy - 4 parameters), `"kkw"` (Kumaraswamy-Kumaraswamy -
-  4 parameters), `"ekw"` (Exponentiated Kumaraswamy - 3 parameters),
-  `"mc"` (McDonald - 3 parameters), `"kw"` (Kumaraswamy - 2 parameters),
-  `"beta"` (Beta - 2 parameters). The string is case-insensitive.
+  are: `"gkw"` (Generalized Kumaraswamy — 5 parameters), `"bkw"`
+  (Beta-Kumaraswamy — 4 parameters), `"kkw"` (Kumaraswamy-Kumaraswamy —
+  4 parameters), `"ekw"` (Exponentiated Kumaraswamy — 3 parameters),
+  `"mc"` (McDonald — 3 parameters), `"kw"` (Kumaraswamy — 2 parameters),
+  `"beta"` (Beta — 2 parameters). The string is case-insensitive.
   Default is `"gkw"`.
 
 - n_starts:
 
-  Integer specifying the number of different initial parameter values to
-  try during optimization. Every starting point is optimized and the
-  candidate with the smallest objective is returned, so more starting
-  points can only improve the fit, at a cost that grows linearly in
-  `n_starts`. Default is 5. Four fixed, family-specific starting points
-  are always used, so values below 4 behave as 4.
+  Positive integer specifying the number of initial parameter vectors to
+  optimize. Every starting point is optimized and the candidate with the
+  smallest objective is returned, so more starting points can only
+  improve the fit, at a cost that grows linearly in `n_starts`. Default
+  is `5L`. Four fixed, family-specific starting points are always used,
+  so values below 4 behave as 4.
 
 ## Value
 
 Named numeric vector containing the estimated parameters for the
-specified distribution family. Parameter names correspond to the
-distribution specification. If estimation fails, returns a vector of NA
-values with appropriate parameter names.
+specified distribution family. Parameter names match the distribution
+specification. If estimation cannot proceed (for example, empty or
+all-NA input), returns a named vector of `NA` values.
 
 ## Details
 
-The function uses the method of moments to estimate distribution
-parameters by minimizing the weighted sum of squared relative errors
-between theoretical and sample moments (orders 1 through 5). The
-optimization employs the Nelder-Mead simplex algorithm, which is
-derivative-free and particularly robust for this problem.
+The function estimates distribution parameters by minimizing the
+weighted sum of squared relative errors between theoretical and sample
+raw moments of orders 1 through 5 (weights `1.0, 0.8, 0.6, 0.4, 0.2`)
+using the derivative-free Nelder-Mead simplex algorithm.
 
-Key implementation features: logarithmic calculations for numerical
-stability, adaptive numerical integration using Simpson's rule with
-fallback to trapezoidal rule, multiple starting points to avoid local
-minima, decreasing weights for higher-order moments (1.0, 0.8, 0.6, 0.4,
-0.2), and automatic parameter constraint enforcement.
+Theoretical moments are computed in exact closed form for `"beta"`,
+`"mc"`, and `"kw"`, and via 32-point Gauss-Legendre quadrature of
+\\\int_0^1 \[Q(u)\]^r\\du\\ for `"ekw"`, `"bkw"`, `"kkw"`, and `"gkw"`.
+Evaluating moments in quantile space avoids endpoint singularities and
+narrow density spikes near 0 or 1.
 
-Multiple starts: the grid of starting points is built from four fixed,
-family-specific points – one of them derived from the sample moments –
-plus `n_starts - 4` further points drawn over the family's parameter
-box. Nelder-Mead is run from every point in the grid, each result is
-clipped to the parameter box, and the clipped candidate with the
-smallest objective is returned. Because the candidate set grows with
+Multiple starts: the grid of starting points consists of four fixed,
+family-specific points — one derived from the sample mean and variance —
+plus `max(0, n_starts - 4)` additional points drawn over the family's
+parameter box. Nelder-Mead is run from every point in the grid, each
+result is clipped to the parameter box, and the clipped candidate with
+the smallest objective is returned. Because the candidate set grows with
 `n_starts`, the returned objective is non-increasing in `n_starts`.
 
 Determinism: the extra starting points are drawn from a generator with a
 fixed internal seed, deliberately not from R's random number stream. The
-function is therefore deterministic – two calls with the same `x`,
-`family` and `n_starts` return the same vector, so a fit seeded by these
-values is reproducible without any further precaution. Two consequences
-are worth stating explicitly:
+function is therefore deterministic — two calls with the same `x`,
+`family`, and `n_starts` return the same vector, so a fit seeded by
+these values is reproducible without any further precaution. Two
+consequences are worth stating explicitly:
 [`set.seed`](https://rdrr.io/r/base/Random.html) has no effect on
-`gkwgetstartvalues`, and the function neither reads nor advances
-`.Random.seed`, so it cannot perturb simulations running alongside it.
-To widen the search, raise `n_starts` rather than looking for a seed
-argument.
+`gkwgetstartvalues`, and the function neither reads, creates, nor
+advances `.Random.seed`, so it cannot perturb simulations running
+alongside it. To widen the search, raise `n_starts` rather than looking
+for a seed argument.
 
-Parameter Constraints: All parameters are constrained to positive
-values. Additionally, family-specific constraints are enforced: alpha
-and beta in (0.1, 50.0), gamma in (0.1, 10.0) for GKw-related families
-or (0.1, 50.0) for Beta, delta in (0.01, 10.0), and lambda in (0.1,
-20.0).
+Parameter constraints: all returned parameters are strictly positive and
+bounded to family-specific boxes: `alpha` and `beta` in \\\[0.1,
+50.0\]\\, `gamma` in \\\[0.1, 10.0\]\\ for GKw/BKw (or \\\[0.1, 20.0\]\\
+for Mc, \\\[0.1, 50.0\]\\ for Beta), `delta` in \\\[0.01, 10.0\]\\ (or
+\\\[0.1, 20.0\]\\ for Mc, \\\[0.1, 50.0\]\\ for Beta), and `lambda` in
+\\\[0.1, 20.0\]\\.
 
-The function will issue warnings for empty input vectors, observations
-outside the open interval (0,1) (truncated to it), sample sizes less
+The function issues warnings for empty input vectors, observations
+outside the open interval \\(0, 1)\\ (clamped to it), sample sizes less
 than 10 (unreliable estimation), or failure to find valid parameter
 estimates (returns defaults).
 
@@ -102,7 +101,7 @@ estimates (returns defaults).
 
 Jones, M. C. (2009). Kumaraswamy's distribution: A beta-type
 distribution with some tractability advantages. *Statistical
-Methodology*, *6*(1), 70-81.
+Methodology*, *6*(1), 70–81.
 [doi:10.1016/j.stamet.2008.04.001](https://doi.org/10.1016/j.stamet.2008.04.001)
 
 ## See also
@@ -131,19 +130,19 @@ x <- rbeta(100, shape1 = 2, shape2 = 3)
 params_beta <- gkwgetstartvalues(x, family = "beta")
 print(params_beta)
 #>    gamma    delta 
-#> 2.421561 2.455624 
+#> 2.421569 2.455645 
 
 # Estimate Kumaraswamy parameters
 params_kw <- gkwgetstartvalues(x, family = "kw")
 print(params_kw)
 #>    alpha     beta 
-#> 1.972954 3.791382 
+#> 1.972966 3.791429 
 
 # Estimate GKw parameters with more starting points
 params_gkw <- gkwgetstartvalues(x, family = "gkw", n_starts = 10)
 print(params_gkw)
 #>     alpha      beta     gamma     delta    lambda 
-#> 0.5547325 1.4228063 1.9426876 1.2053510 2.4522481 
+#> 0.9433385 1.9734431 2.0354975 0.5833136 1.3355649 
 
 # Deterministic: the seed in force does not change the answer, and the
 # function does not consume draws from R's stream.

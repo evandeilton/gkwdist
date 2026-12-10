@@ -17,7 +17,7 @@ Generalized Kumaraswamy (GKw) distribution where \(\alpha = 1\) and
 
     <a class="navbar-brand me-2" href="../index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -96,7 +96,7 @@ failure.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The McDonald (Mc) distribution is the GKw distribution (<code><a href="dmc.html">dmc</a></code>)
+    <p>The McDonald (Mc) distribution is the GKw distribution (<code><a href="dgkw.html">dgkw</a></code>)
 with \(\alpha=1\) and \(\beta=1\). Its probability density function (PDF) is:
 $$
 f(x | \theta) = \frac{\lambda}{B(\gamma,\delta+1)} x^{\gamma \lambda - 1} (1 - x^\lambda)^\delta
@@ -166,7 +166,7 @@ double-bounded random processes. <em>Journal of Hydrology</em>, <em>46</em>(1-2)
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0</span>
 <span class="r-in"><span><span class="va">fit</span><span class="op">$</span><span class="va">par</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     gamma     delta    lambda </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 0.4712336 5.2348706 3.0191417 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 0.4712366 5.2347507 3.0190745 </span>
 <span class="r-in"><span><span class="va">fit</span><span class="op">$</span><span class="va">value</span> <span class="op">&lt;=</span> <span class="fu">llmc</span><span class="op">(</span><span class="va">par</span>, <span class="va">x</span><span class="op">)</span>  <span class="co"># at least as good as the true values</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 <span class="r-in"><span></span></span>

@@ -40,7 +40,7 @@ on the wrong scale than a genuine fit failure.
 ## Details
 
 The McDonald (Mc) distribution is the GKw distribution
-([`dmc`](https://evandeilton.github.io/gkwdist/reference/dmc.md)) with
+([`dgkw`](https://evandeilton.github.io/gkwdist/reference/dgkw.md)) with
 \\\alpha=1\\ and \\\beta=1\\. Its probability density function (PDF) is:
 \$\$ f(x \| \theta) = \frac{\lambda}{B(\gamma,\delta+1)} x^{\gamma
 \lambda - 1} (1 - x^\lambda)^\delta \$\$ for \\0 \< x \< 1\\, \\\theta =
@@ -120,7 +120,7 @@ fit$convergence  # 0: converged
 #> [1] 0
 fit$par
 #>     gamma     delta    lambda 
-#> 0.4712336 5.2348706 3.0191417 
+#> 0.4712366 5.2347507 3.0190745 
 fit$value <= llmc(par, x)  # at least as good as the true values
 #> [1] TRUE
 ```

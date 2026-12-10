@@ -84,9 +84,6 @@ double-bounded random processes. *Journal of Hydrology*, *46*(1-2),
 79-88.
 [doi:10.1016/0022-1694(80)90036-0](https://doi.org/10.1016/0022-1694%2880%2990036-0)
 
-(Note: Specific gradient formulas might be derived or sourced from
-additional references).
-
 ## See also
 
 [`grgkw`](https://evandeilton.github.io/gkwdist/reference/grgkw.md)

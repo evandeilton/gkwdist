@@ -80,9 +80,6 @@ distributions. *Journal of Statistical Computation and Simulation*,
 *81*(7), 883-898.
 [doi:10.1080/00949650903530745](https://doi.org/10.1080/00949650903530745)
 
-(Note: Specific Hessian formulas might be derived or sourced from
-additional references).
-
 ## See also
 
 [`hsgkw`](https://evandeilton.github.io/gkwdist/reference/hsgkw.md)

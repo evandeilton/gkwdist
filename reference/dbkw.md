@@ -94,7 +94,7 @@ double-bounded random processes. *Journal of Hydrology*, *46*(1-2),
 [`pbkw`](https://evandeilton.github.io/gkwdist/reference/pbkw.md),
 [`qbkw`](https://evandeilton.github.io/gkwdist/reference/qbkw.md),
 [`rbkw`](https://evandeilton.github.io/gkwdist/reference/rbkw.md) (other
-BKw functions),
+BKw functions)
 
 Other density functions:
 [`dbeta_()`](https://evandeilton.github.io/gkwdist/reference/dbeta_.md),

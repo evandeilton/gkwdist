@@ -15,7 +15,7 @@ special case of the Generalized Kumaraswamy (GKw) distribution where
 
     <a class="navbar-brand me-2" href="../index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -91,13 +91,13 @@ Default: 1.0.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A vector of length <code>n</code> containing random deviates from the Mc
-distribution, with values in (0, 1). The length of the result is determined
-by <code>n</code> and the recycling rule applied to the parameters (<code>gamma</code>,
-<code>delta</code>, <code>lambda</code>). An out-of-bound or missing parameter is an
-error, not a return value: the wrapper stops with a message naming the
-parameter. An infinite parameter is not currently intercepted there and
-reaches the C++ layer, which treats it as invalid.</p>
+    <p>A vector of length <code>n</code> (or <code>length(n)</code> if <code>length(n) &gt; 1</code>)
+containing random deviates from the Mc distribution, with values in (0, 1).
+Parameter vectors (<code>gamma</code>, <code>delta</code>, <code>lambda</code>) are recycled
+or truncated to match the requested sample size. An out-of-bound or missing
+parameter is an error, not a return value: the wrapper stops with a message
+naming the parameter. An infinite parameter is not currently intercepted
+there and reaches the C++ layer, which treats it as invalid.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

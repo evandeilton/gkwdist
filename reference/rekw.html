@@ -15,7 +15,7 @@ special case of the Generalized Kumaraswamy (GKw) distribution where
 
     <a class="navbar-brand me-2" href="../index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -91,10 +91,10 @@ Can be a scalar or a vector. Default: 1.0.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A vector of length <code>n</code> containing random deviates from the EKw
-distribution. The length of the result is determined by <code>n</code> and the
-recycling rule applied to the parameters (<code>alpha</code>, <code>beta</code>,
-<code>lambda</code>). An out-of-bound or missing parameter is an
+    <p>A vector of length <code>n</code> (or <code>length(n)</code> if <code>length(n) &gt; 1</code>)
+containing random deviates from the EKw distribution. Parameter vectors
+(<code>alpha</code>, <code>beta</code>, <code>lambda</code>) are recycled or truncated to
+match the requested sample size. An out-of-bound or missing parameter is an
 error, not a return value: the wrapper stops with a message naming the
 parameter. An infinite parameter is not currently intercepted there and
 reaches the C++ layer, which treats it as invalid.</p>
@@ -116,8 +116,14 @@ and applies the transformation above.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Nadarajah, S., Cordeiro, G. M., &amp; Ortega, E. M. (2012). The exponentiated
-Kumaraswamy distribution. <em>Journal of the Franklin Institute</em>, <em>349</em>(3),</p>
+    <p>Lemonte, A. J., Barreto-Souza, W., &amp; Cordeiro, G. M. (2013). The exponentiated
+Kumaraswamy distribution and its log-transform. <em>Brazilian Journal of
+Probability and Statistics</em>, <em>27</em>(1), 31-53.
+<a href="https://doi.org/10.1214/11-BJPS149" class="external-link">doi:10.1214/11-BJPS149</a></p>
+<p>Nadarajah, S., Cordeiro, G. M., &amp; Ortega, E. M. M. (2012). General results
+for the Kumaraswamy-G distribution. <em>Journal of Statistical Computation and
+Simulation</em>, <em>82</em>(7), 951-979.
+<a href="https://doi.org/10.1080/00949655.2011.562504" class="external-link">doi:10.1080/00949655.2011.562504</a></p>
 <p>Cordeiro, G. M., &amp; de Castro, M. (2011). A new family of generalized
 distributions. <em>Journal of Statistical Computation and Simulation</em>,
 <em>81</em>(7), 883-898.

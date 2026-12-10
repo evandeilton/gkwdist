@@ -17,7 +17,7 @@ and shape2 = delta + 1."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -122,9 +122,9 @@ Generalized Kumaraswamy (GKw) distribution (<code><a href="pgkw.html">pgkw</a></
 by setting \(\alpha = 1\), \(\beta = 1\), and \(\lambda = 1\).
 It is therefore also equivalent to the McDonald (Mc)/Beta Power distribution
 (<code><a href="pmc.html">pmc</a></code>) with \(\lambda = 1\).</p>
-<p>The function likely calls R's underlying <code>pbeta</code> function but ensures
-consistent parameter recycling and handling within the C++ environment,
-matching the style of other functions in the related families.</p>
+<p>The C++ implementation calls R's Mathlib <code>pbeta</code> (with a continued
+fraction in the deep log-scale tail) while ensuring consistent parameter
+recycling and handling across all seven families in the package.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

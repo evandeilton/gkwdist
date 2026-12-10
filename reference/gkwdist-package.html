@@ -17,7 +17,7 @@ RcppArmadillo for maximum computational efficiency."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.7</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.8</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -89,7 +89,7 @@ family.</p>
 <h3 id="mathematical-specification">Mathematical Specification<a class="anchor" aria-label="anchor" href="#mathematical-specification"></a></h3>
 <p>The probability density function (PDF) of the GKw distribution with
 parameters \(\theta = (\alpha, \beta, \gamma, \delta, \lambda)\)
-(all positive) is:
+(\(\alpha, \beta, \gamma, \lambda &gt; 0\) and \(\delta \ge 0\)) is:
 $$f(x; \theta) = \frac{\lambda\alpha\beta x^{\alpha-1}}{B(\gamma, \delta + 1)}
 (1 - x^\alpha)^{\beta-1} [1 - (1 - x^\alpha)^\beta]^{\gamma\lambda-1}
 \{1 - [1 - (1 - x^\alpha)^\beta]^\lambda\}^\delta$$

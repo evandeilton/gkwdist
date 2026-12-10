@@ -31,9 +31,10 @@ calls for a mixture, not a larger member of this family.
 ### Mathematical Specification
 
 The probability density function (PDF) of the GKw distribution with
-parameters \\\theta = (\alpha, \beta, \gamma, \delta, \lambda)\\ (all
-positive) is: \$\$f(x; \theta) = \frac{\lambda\alpha\beta
-x^{\alpha-1}}{B(\gamma, \delta + 1)} (1 - x^\alpha)^{\beta-1} \[1 - (1 -
+parameters \\\theta = (\alpha, \beta, \gamma, \delta, \lambda)\\
+(\\\alpha, \beta, \gamma, \lambda \> 0\\ and \\\delta \ge 0\\) is:
+\$\$f(x; \theta) = \frac{\lambda\alpha\beta x^{\alpha-1}}{B(\gamma,
+\delta + 1)} (1 - x^\alpha)^{\beta-1} \[1 - (1 -
 x^\alpha)^\beta\]^{\gamma\lambda-1} \\1 - \[1 - (1 -
 x^\alpha)^\beta\]^\lambda\\^\delta\$\$ for \\0 \< x \< 1\\, where
 \\B(a,b) = \Gamma(a)\Gamma(b)/\Gamma(a+b)\\ is the beta function.

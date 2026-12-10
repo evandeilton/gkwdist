@@ -34,13 +34,14 @@ rbeta_(n, gamma = 1, delta = 0)
 
 ## Value
 
-A numeric vector of length `n` containing random deviates from the
-Beta(\\\gamma, \delta+1\\) distribution, with values in (0, 1). The
-length of the result is determined by `n` and the recycling rule applied
-to the parameters (`gamma`, `delta`). An out-of-bound or missing
-parameter is an error, not a return value: the wrapper stops with a
-message naming the parameter. An infinite parameter is not currently
-intercepted there and reaches the C++ layer, which treats it as invalid.
+A numeric vector of length `n` (or `length(n)` if `length(n) > 1`)
+containing random deviates from the Beta(\\\gamma, \delta+1\\)
+distribution, with values in (0, 1). Parameter vectors (`gamma`,
+`delta`) are recycled or truncated to match the requested sample size.
+An out-of-bound or missing parameter is an error, not a return value:
+the wrapper stops with a message naming the parameter. An infinite
+parameter is not currently intercepted there and reaches the C++ layer,
+which treats it as invalid.
 
 ## Details
 
@@ -57,9 +58,9 @@ distribution
 ([`rmc`](https://evandeilton.github.io/gkwdist/reference/rmc.md)) with
 \\\lambda = 1\\.
 
-The function likely calls R's underlying `rbeta` function but ensures
-consistent parameter recycling and handling within the C++ environment,
-matching the style of other functions in the related families.
+The C++ implementation calls R's Mathlib `rbeta` while ensuring
+consistent parameter recycling and handling across all seven families in
+the package.
 
 ## References
 

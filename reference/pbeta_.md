@@ -68,9 +68,9 @@ distribution
 ([`pmc`](https://evandeilton.github.io/gkwdist/reference/pmc.md)) with
 \\\lambda = 1\\.
 
-The function likely calls R's underlying `pbeta` function but ensures
-consistent parameter recycling and handling within the C++ environment,
-matching the style of other functions in the related families.
+The C++ implementation calls R's Mathlib `pbeta` (with a continued
+fraction in the deep log-scale tail) while ensuring consistent parameter
+recycling and handling across all seven families in the package.
 
 ## References
 

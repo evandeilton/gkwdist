@@ -1,7 +1,61 @@
 # Changelog
 
-## gkwdist (development version)
+## gkwdist 1.1.8
 
+### Numerical Precision & Bug Fixes
+
+- **Cancellation-free analytical Hessians** (`utils.h`, `gkw.cpp`,
+  `bkw.cpp`, `kkw.cpp`, `ekw.cpp`, `bpmc.cpp`, `kw.cpp`, `beta_.cpp`):
+  eliminated catastrophic cancellation (including sign flips on interior
+  observations) in
+  [`hsgkw()`](https://evandeilton.github.io/gkwdist/reference/hsgkw.md),
+  [`hsbkw()`](https://evandeilton.github.io/gkwdist/reference/hsbkw.md),
+  [`hskkw()`](https://evandeilton.github.io/gkwdist/reference/hskkw.md),
+  and
+  [`hsekw()`](https://evandeilton.github.io/gkwdist/reference/hsekw.md)
+  via exact Bernoulli and binomial-ratio helpers
+  (`gkw_one_plus_t_over_1mexp()`, `gkw_phi_1m_cu_over_1m1muc()`),
+  replaced `trigamma(a) - trigamma(a + s)` with a cancellation-free
+  difference (`gkw_trigamma_diff()`), folded `2*log(-log x)` and
+  `2*log(-log v)` inside single
+  [`exp()`](https://rdrr.io/r/base/Log.html) calls to prevent premature
+  overflow/underflow, and guarded all zero-coefficient products
+  (`0 * Inf = NaN`).
+- **Beta log-space accuracy** (`beta_.cpp`): switched
+  [`dbeta_()`](https://evandeilton.github.io/gkwdist/reference/dbeta_.md),
+  [`llbeta()`](https://evandeilton.github.io/gkwdist/reference/llbeta.md),
+  and
+  [`grbeta()`](https://evandeilton.github.io/gkwdist/reference/grbeta.md)
+  from `log(1 - x)` to `log1p(-x)` to prevent precision loss near
+  `x = 0` with large `delta`.
+- **Incomplete Beta & McDonald tails** (`utils.h`, `bpmc.cpp`):
+  delegated `gkw_pbeta()` to TOMS-708 `basym` when both shapes are at
+  least 100, improved `log_prefix` and continued-fraction factoring,
+  fixed
+  [`pmc()`](https://evandeilton.github.io/gkwdist/reference/pmc.md)
+  log-scale upper-tail reflection and subnormal `lambda * log(x)`
+  bridge, and fixed saturated tail reuse in
+  [`qmc()`](https://evandeilton.github.io/gkwdist/reference/qmc.md) and
+  `gkw_log_qbeta()`.
+- **Missing-data log-likelihood** (`kkw.cpp`, `bkw.cpp`, `ekw.cpp`,
+  `bpmc.cpp`): added explicit `has_nan()` guards so
+  `llkkw(c(1, 1, 0, 1), c(0.5, NA))` returns `+Inf` instead of `0`.
+- **[`gkwgetstartvalues()`](https://evandeilton.github.io/gkwdist/reference/gkwgetstartvalues.md)
+  moments, validation, and RNG contract** (`gkwinit.cpp`,
+  `R/startvalues.R`): replaced 51-point Simpson density quadrature and
+  the broken fallback formula with exact closed-form Beta, Mc, and Kw
+  moments and 32-point Gauss-Legendre quantile-space quadrature for EKw,
+  BKw, KKw, and GKw; fixed the inverted method-of-moments initial-point
+  formula; exported C++ with `rng = false` so `.Random.seed` is never
+  created; and added an R wrapper validating `x`, `family`, and
+  `n_starts`.
+- **R contracts, namespace hygiene, and documentation**: unified invalid
+  parameter/data warnings across all seven families, fixed the spurious
+  warning in `rgkw(0, numeric(0))`, added `r*(numeric(0))` support,
+  extended `.shape_like()` to preserve `ts`, named matrices, and
+  recycled parameter attributes, added `.onUnload()`, removed unused
+  `graphics`, `sourceCpp`, and OpenMP flags, and corrected EKw
+  references and DOIs (Lemonte et al. 2013; Nadarajah et al. 2012).
 - Shorter examples on the help pages of all seven families. Each shows
   what the function returns and checks it: the nesting identities,
   `p*()` as the integral of `d*()`, `q*()` inverting `p*()`, and the

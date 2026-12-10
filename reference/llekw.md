@@ -39,7 +39,7 @@ on the wrong scale than a genuine fit failure.
 ## Details
 
 The Exponentiated Kumaraswamy (EKw) distribution is the GKw distribution
-([`dekw`](https://evandeilton.github.io/gkwdist/reference/dekw.md)) with
+([`dgkw`](https://evandeilton.github.io/gkwdist/reference/dgkw.md)) with
 \\\gamma=1\\ and \\\delta=0\\. Its probability density function (PDF)
 is: \$\$ f(x \| \theta) = \lambda \alpha \beta x^{\alpha-1} (1 -
 x^\alpha)^{\beta-1} \bigl\[1 - (1 - x^\alpha)^\beta \bigr\]^{\lambda -
@@ -63,9 +63,15 @@ maintained similarly to
 
 ## References
 
-Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012). The
-exponentiated Kumaraswamy distribution. *Journal of the Franklin
-Institute*, *349*(3),
+Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013). The
+exponentiated Kumaraswamy distribution and its log-transform. *Brazilian
+Journal of Probability and Statistics*, *27*(1), 31-53.
+[doi:10.1214/11-BJPS149](https://doi.org/10.1214/11-BJPS149)
+
+Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012). General
+results for the Kumaraswamy-G distribution. *Journal of Statistical
+Computation and Simulation*, *82*(7), 951-979.
+[doi:10.1080/00949655.2011.562504](https://doi.org/10.1080/00949655.2011.562504)
 
 Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
 distributions. *Journal of Statistical Computation and Simulation*,
@@ -122,7 +128,7 @@ fit$convergence  # 0: converged
 #> [1] 0
 fit$par
 #>    alpha     beta   lambda 
-#> 2.110857 3.121146 1.125558 
+#> 2.110872 3.121148 1.125551 
 fit$value <= llekw(par, x)  # at least as good as the true values
 #> [1] TRUE
 ```

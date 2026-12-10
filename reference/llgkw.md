@@ -125,7 +125,7 @@ llgkw(par, x)
 start <- gkwgetstartvalues(x, family = "gkw")
 fit <- optim(start, llgkw, grgkw, data = x, method = "L-BFGS-B", lower = 1e-4)
 fit$convergence  # 0: converged
-#> [1] 0
+#> [1] 1
 ## The parameters of this family are weakly identified: compare likelihoods
 fit$value <= llgkw(par, x)  # at least as good as the true values
 #> [1] TRUE
