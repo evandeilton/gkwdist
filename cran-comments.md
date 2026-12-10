@@ -1,35 +1,37 @@
 ## Submission
 
-Patch release, 1.1.5 -> 1.1.7. The API is unchanged. The changes since the
-CRAN version are listed in NEWS.md (sections 1.1.6 and 1.1.7).
+Patch release, 1.1.7 -> 1.1.8. The API is unchanged. All changes since the
+CRAN version are listed in NEWS.md (section 1.1.8).
 
-This release fixes numerical defects in the C++ code:
+This release fixes numerical, contract, and documentation issues across all
+seven distribution families:
 
-* The log-space chain now handles the subnormal range, where the
-  log-likelihoods, gradients and Hessians were silently wrong.
-* The tails of the p, q and r functions are no longer flushed to 0 or 1, and
-  `qgkw()`/`qmc()` keep their upper tail.
-* `hsgkw()` is computed in log space and no longer returns NaN where the
-  likelihood is finite.
-* A memory leak when a warning raised from C++ was caught is fixed.
-
-Analytic gradients and Hessians were checked against `numDeriv` for all seven
-families.
+* Analytical Hessians (`hsgkw()`, `hsbkw()`, `hskkw()`, `hsekw()`, `hsmc()`,
+  `hskw()`, `hsbeta()`) avoid catastrophic cancellation, premature
+  overflow/underflow, and unguarded `0 * Inf` products.
+* `dbeta_()`, `llbeta()`, and `grbeta()` use `log1p(-x)` near 0; `gkw_pbeta()`,
+  `pmc()`, and `qmc()` preserve deep-tail accuracy; `llkkw()` rejects `NA`/`NaN`
+  data at Uniform parameters.
+* `gkwgetstartvalues()` uses exact closed-form moments (Beta/Mc/Kw) and
+  32-point Gauss-Legendre quantile-space quadrature (EKw/BKw/KKw/GKw), validates
+  inputs in R, and no longer touches `.Random.seed`.
+* Unused `graphics`/`sourceCpp` imports and unused OpenMP flags in `Makevars`
+  are removed, `.onUnload()` is added, and EKw citations/DOIs are corrected.
 
 ## Test environments
 
-* Local: Ubuntu 26.04 LTS, R 4.6.1, GCC 15.2.0
+* Local: Ubuntu 26.04 LTS, R 4.6.1, GCC 15.2.0 (`R CMD check --as-cran`)
 * GitHub Actions: ubuntu-latest (devel, release, oldrel-1), windows-latest
-  (release), macos-latest (release)
+  (release), macos-latest (release), UBSan, clang-asan
 
 ## R CMD check results
 
 0 errors | 0 warnings | 1 note
 
-* The note is local to the checking machine: HTML validation and math
-  rendering were skipped because `tidy` and the `V8` package are not installed.
+* The single NOTE is local to the checking machine: HTML validation was skipped
+  because `tidy` is not installed.
 
 ## Reverse dependencies
 
-One reverse dependency, gkwreg (same maintainer). R CMD check of gkwreg 2.1.18
-against this version: no new problems.
+One reverse dependency, gkwreg (same maintainer): compatible with 1.1.8
+(unchanged public signatures and return contracts).
