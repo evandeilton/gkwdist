@@ -144,6 +144,7 @@ Rcpp::NumericVector dkw(
   // Initialize result with appropriate default
   arma::vec out(N);
   out.fill(log_prob ? R_NegInf : 0.0);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; i++) {
     // Extract recycled parameters
@@ -153,6 +154,7 @@ Rcpp::NumericVector dkw(
     
     // Validate parameters
     if (!check_kw_pars(a, b)) {
+      bad_par = true;
       continue;
     }
     
@@ -185,19 +187,18 @@ Rcpp::NumericVector dkw(
     double la = safe_log(a);
     double lb = safe_log(b);
     
-    // Compute log(x) and log(x^α)
-    double lx = safe_log(xx);
-    double log_xalpha = a * lx;  // log(x^α)
-    
-    // Compute log(1 - x^α) using stable log1mexp
-    double log_v = gkw_log1mexp(log_xalpha);
-    if (!R_finite(log_v)) {
-      continue;
-    }
-    
-    // Assemble log-density:
+    // Compute log(x) and assemble log-density:
     // log(f) = log(α) + log(β) + (α-1)*log(x) + (β-1)*log(1-x^α)
-    double log_pdf = la + lb + (a - 1.0) * lx + (b - 1.0) * log_v;
+    // Guarded on b != 1 so an underflowed a*log(x) does not form 0 * -Inf = NaN.
+    double lx = safe_log(xx);
+    double log_pdf = la + lb + (a - 1.0) * lx;
+    if (b != 1.0) {
+      double log_v = gkw_log1mexp(a * lx);
+      if (!R_finite(log_v)) {
+        continue;
+      }
+      log_pdf += (b - 1.0) * log_v;
+    }
     
     // Validate result
     if (!R_finite(log_pdf)) {
@@ -206,6 +207,10 @@ Rcpp::NumericVector dkw(
     
     // Return appropriate scale
     out(i) = log_prob ? log_pdf : safe_exp(log_pdf);
+  }
+  
+  if (bad_par) {
+    gkw_warning("dkw: invalid parameters");
   }
   
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
@@ -259,6 +264,7 @@ Rcpp::NumericVector pkw(
   size_t N = std::max({q.n_elem, a_vec.n_elem, b_vec.n_elem});
   
   arma::vec out(N);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; i++) {
     // Extract recycled parameters
@@ -269,6 +275,7 @@ Rcpp::NumericVector pkw(
     // Validate parameters
     if (!check_kw_pars(a, b)) {
       out(i) = NA_REAL;
+      bad_par = true;
       continue;
     }
     
@@ -314,6 +321,10 @@ Rcpp::NumericVector pkw(
     // 1 - p or log(p) from a value that has already lost its digits.
     double lg = lower_tail ? log_cdf : log_surv;
     out(i) = log_p ? lg : std::exp(lg);
+  }
+  
+  if (bad_par) {
+    gkw_warning("pkw: NAs produced");
   }
   
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
@@ -367,6 +378,7 @@ Rcpp::NumericVector qkw(
   size_t N = std::max({p.n_elem, a_vec.n_elem, b_vec.n_elem});
   
   arma::vec out(N);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; i++) {
     // Extract recycled parameters
@@ -377,6 +389,7 @@ Rcpp::NumericVector qkw(
     // Validate parameters
     if (!check_kw_pars(a, b)) {
       out(i) = NA_REAL;
+      bad_par = true;
       continue;
     }
     
@@ -418,6 +431,10 @@ Rcpp::NumericVector qkw(
     // u < 2.2e-308 the bare form lost the quantile, although x = (u/beta)^(1/alpha)
     // is ordinary once alpha is large.
     out(i) = std::exp(gkw_log1mexp_pow(log_u, log_1mu, log_1mu / b, 1.0 / b) / a);
+  }
+  
+  if (bad_par) {
+    gkw_warning("qkw: NAs produced");
   }
   
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
@@ -507,7 +524,9 @@ Rcpp::NumericVector rkw(
     // generator returned exactly 0 or 1.
     // The draw itself is untouched, so the RNG stream is identical to
     // before; only the inversion that follows it changes.
-    out(i) = std::exp(gkw_log1mexp(std::log1p(-U) / b) / a);
+    double log_u = std::log(U);
+    double log_1mu = std::log1p(-U);
+    out(i) = std::exp(gkw_log1mexp_pow(log_u, log_1mu, log_1mu / b, 1.0 / b) / a);
   }
 
   if (bad_par) {
@@ -569,22 +588,27 @@ double llkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
     return R_PosInf;
   }
   
-  int n = x.n_elem;
+  const double nd = static_cast<double>(x.n_elem);
   
   // Constant term: n * [log(α) + log(β)]
-  double cst = n * (safe_log(a) + safe_log(b));
+  double cst = nd * (safe_log(a) + safe_log(b));
   
   // Term 1: (α-1) * Σ log(x)
   arma::vec lx = vec_safe_log(x);
-  double sum1 = (a - 1.0) * arma::sum(lx);
+  double sum1 = (a != 1.0) ? ((a - 1.0) * arma::sum(lx)) : 0.0;
   
-  // Term 2: (β-1) * Σ log(1-x^α)
-  // Use log-space for numerical stability
-  arma::vec log_xalpha = a * lx;
-  arma::vec log_v = vec_log1mexp(log_xalpha);
-  double sum2 = (b - 1.0) * arma::sum(log_v);
+  // Term 2: (β-1) * Σ log(1-x^α), guarded on b != 1 to avoid 0 * -Inf = NaN
+  double sum2 = 0.0;
+  if (b != 1.0) {
+    arma::vec log_xalpha = a * lx;
+    arma::vec log_v = vec_log1mexp(log_xalpha);
+    sum2 = (b - 1.0) * arma::sum(log_v);
+  }
   
   double loglike = cst + sum1 + sum2;
+  if (!std::isfinite(loglike)) {
+    return R_PosInf;
+  }
   
   return -loglike;
 }
@@ -617,6 +641,7 @@ double llkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
 Rcpp::NumericVector grkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 2) {
+    gkw_warning("Parameter vector must have at least 2 elements for Kw");
     return Rcpp::NumericVector(2, R_NaN);
   }
   
@@ -626,37 +651,25 @@ Rcpp::NumericVector grkw(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   
   // Validate parameters using consistent checker
   if (!check_kw_pars(alpha, beta)) {
+    gkw_warning("Invalid parameters in grkw");
     return Rcpp::NumericVector(2, R_NaN);
   }
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
-  if (x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+  if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+    gkw_warning("Data must be strictly in (0,1) and non-empty for grkw");
     return Rcpp::NumericVector(2, R_NaN);
   }
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
+  const double nd = static_cast<double>(n);
   Rcpp::NumericVector grad(2, 0.0);
   
-  // ---- Calculate gradient components ----
-  //
-  // This is grekw() with lambda fixed at 1, evaluated from logarithms. The
-  // former code formed v = 1 - x^alpha in linear arithmetic and then applied
-  // arma::clamp(v, eps, 1 - eps) with eps = 2.22e-14, which froze log(v) at
-  // -31.4384832 for every observation near 1 regardless of the data. kw.cpp was
-  // the last family file still doing this; gkw.cpp, bkw.cpp, kkw.cpp and ekw.cpp
-  // already work in log space. At (alpha, beta) = (0.5, 2) on x = 1 - 1e-14 the
-  // clamp cost 38.75% of the alpha component, and ordinary data was enough to
-  // show it: c(1-1e-9, 1-1e-11, 0.5) already diverged by 3.4e-05.
-  //
-  //   P = dlog(v)/dalpha = -log(x) * exp(log(x^alpha) - log(v))
-  //
-  // Writing the ratio as a single exp() of a difference of logs avoids the
-  // tiny/tiny division that x^alpha / v degenerates into.
-  double d_alpha = n / alpha;
-  double d_beta = n / beta;
+  double d_alpha = nd / alpha;
+  double d_beta = nd / beta;
   
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
     d_alpha += log_xi;
     
@@ -664,9 +677,16 @@ Rcpp::NumericVector grkw(const Rcpp::NumericVector& par, const Rcpp::NumericVect
     double log_v = gkw_log1mexp(log_x_alpha);
     d_beta += log_v;
     
-    // dl/dalpha += (beta-1) * P
-    double P = -log_xi * std::exp(log_x_alpha - log_v);
-    d_alpha += (beta - 1.0) * P;
+    // dl/dalpha += (beta-1) * P, guarded on beta != 1 to avoid 0 * Inf = NaN
+    if (beta != 1.0) {
+      double P = std::exp(log_x_alpha + std::log(-log_xi) - log_v);
+      d_alpha += (beta - 1.0) * P;
+    }
+  }
+  
+  if (!std::isfinite(d_alpha) || !std::isfinite(d_beta)) {
+    gkw_warning("Gradient calculation produced non-finite values in grkw");
+    return Rcpp::NumericVector(2, R_NaN);
   }
   
   // Return NEGATIVE gradient (for minimization of negative log-likelihood)
@@ -714,6 +734,7 @@ Rcpp::NumericMatrix hskw(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   
   // Validate parameter vector length
   if (par.size() < 2) {
+    gkw_warning("Parameter vector must have at least 2 elements for Kw");
     return nanHess;
   }
   
@@ -723,45 +744,46 @@ Rcpp::NumericMatrix hskw(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   
   // Validate parameters using consistent checker
   if (!check_kw_pars(alpha, beta)) {
+    gkw_warning("Invalid parameters in hskw");
     return nanHess;
   }
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
-  if (x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+  if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+    gkw_warning("Data must be strictly in (0,1) and non-empty for hskw");
     return nanHess;
   }
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
+  const double nd = static_cast<double>(n);
   Rcpp::NumericMatrix hess(2, 2);
   
-  // ---- Calculate Hessian components (of log-likelihood ℓ) ----
-  //
-  // Evaluated from logarithms, for the same reason as grkw() above: the former
-  // code clamped v = 1 - x^alpha to [2.22e-14, 1 - 2.22e-14], which cost 47% in
-  // H[alpha,alpha] and 78% in H[alpha,beta] at x = 1 - 1e-14.
-  //
-  // Since v + x^alpha = 1, the factor (1 + x^alpha/v)/v in the documented form
-  // is exactly 1/v^2, so the alpha-alpha term is x^alpha (log x)^2 / v^2 and
-  // both ratios below are a single exp() of a difference of logs.
-  double h_alpha_alpha = -n / (alpha * alpha);
+  double h_alpha_alpha = -nd / (alpha * alpha);
   double h_alpha_beta = 0.0;
   
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
+    double log_neg_lx = std::log(-log_xi);
     double log_x_alpha = alpha * log_xi;
     double log_v = gkw_log1mexp(log_x_alpha);
     
-    // -(beta-1) * x^alpha (log x)^2 / v^2
-    h_alpha_alpha -= (beta - 1.0) * log_xi * log_xi *
-                     std::exp(log_x_alpha - 2.0 * log_v);
+    // -(beta-1) * x^alpha (log x)^2 / v^2, guarded on beta != 1
+    if (beta != 1.0) {
+      h_alpha_alpha -= (beta - 1.0) * std::exp(log_x_alpha + 2.0 * log_neg_lx - 2.0 * log_v);
+    }
     
-    // -x^alpha log(x) / v
-    h_alpha_beta -= log_xi * std::exp(log_x_alpha - log_v);
+    // -x^alpha log(x) / v = +(-log x) * x^alpha / v
+    h_alpha_beta += std::exp(log_x_alpha + log_neg_lx - log_v);
   }
   
   // H[β,β] = ∂²ℓ/∂β² = -n/β²
-  double h_beta_beta = -n / (beta * beta);
+  double h_beta_beta = -nd / (beta * beta);
+  
+  if (!std::isfinite(h_alpha_alpha) || !std::isfinite(h_alpha_beta) || !std::isfinite(h_beta_beta)) {
+    gkw_warning("Hessian calculation produced non-finite values in hskw");
+    return nanHess;
+  }
   
   // Fill the Hessian matrix (symmetric) - NEGATE for negative log-likelihood
   hess(0, 0) = -h_alpha_alpha;

@@ -15,7 +15,7 @@
 # Relationship to stats::Beta:
 #   dbeta_(x, gamma, delta) ≡ dbeta(x, shape1 = gamma, shape2 = delta + 1)
 #
-# C++ implementations are in src/beta.cpp
+# C++ implementations are in src/beta_.cpp
 #
 # Functions:
 #   - dbeta_: Probability density function (PDF)
@@ -133,8 +133,9 @@ dbeta_ <- function(x, gamma = 1, delta = 0, log = FALSE) {
     stop("'log' must be a single logical value")
   }
 
-  # Informative warning about parameterization
-  if (getOption("gkwdist.warn.beta.param", default = FALSE)) {
+  # Informative warning about parameterization (only when parameters are non-empty)
+  if (getOption("gkwdist.warn.beta.param", default = FALSE) &&
+      length(gamma) > 0L && length(delta) > 0L) {
     message(
       "Note: dbeta_(x, gamma, delta) uses shape1=gamma, shape2=delta+1\n",
       "Equivalent to: dbeta(x, shape1=", gamma[1], ", shape2=", delta[1] + 1, ")\n",
@@ -150,7 +151,7 @@ dbeta_ <- function(x, gamma = 1, delta = 0, log = FALSE) {
     as.logical(log),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, x)
+  .shape_like(out, x, gamma, delta)
 }
 
 
@@ -207,9 +208,9 @@ dbeta_ <- function(x, gamma = 1, delta = 0, log = FALSE) {
 #' It is therefore also equivalent to the McDonald (Mc)/Beta Power distribution
 #' (\code{\link{pmc}}) with \eqn{\lambda = 1}.
 #'
-#' The function likely calls R's underlying \code{pbeta} function but ensures
-#' consistent parameter recycling and handling within the C++ environment,
-#' matching the style of other functions in the related families.
+#' The C++ implementation calls R's Mathlib \code{pbeta} (with a continued
+#' fraction in the deep log-scale tail) while ensuring consistent parameter
+#' recycling and handling across all seven families in the package.
 #'
 #' @references
 #' Johnson, N. L., Kotz, S., & Balakrishnan, N. (1995). *Continuous Univariate
@@ -265,7 +266,7 @@ pbeta_ <- function(q, gamma = 1, delta = 0, lower.tail = TRUE, log.p = FALSE) {
     as.logical(log.p),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, q)
+  .shape_like(out, q, gamma, delta)
 }
 
 
@@ -327,10 +328,10 @@ pbeta_ <- function(q, gamma = 1, delta = 0, lower.tail = TRUE, log.p = FALSE) {
 #' It is therefore also equivalent to the McDonald (Mc)/Beta Power distribution
 #' (\code{\link{qmc}}) with \eqn{\lambda = 1}.
 #'
-#' The function likely calls R's underlying \code{qbeta} function but ensures
-#' consistent parameter recycling and handling within the C++ environment,
-#' matching the style of other functions in the related families. Boundary
-#' conditions (p=0, p=1) are handled explicitly.
+#' The C++ implementation calls R's Mathlib \code{qbeta} while ensuring
+#' consistent parameter recycling and handling across all seven families in the
+#' package. Boundary conditions (\code{p = 0}, \code{p = 1}) are handled
+#' explicitly.
 #'
 #' @references
 #' Johnson, N. L., Kotz, S., & Balakrishnan, N. (1995). *Continuous Univariate
@@ -393,7 +394,7 @@ qbeta_ <- function(p, gamma = 1, delta = 0, lower.tail = TRUE, log.p = FALSE) {
     as.logical(log.p),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, p)
+  .shape_like(out, p, gamma, delta)
 }
 
 
@@ -424,13 +425,14 @@ qbeta_ <- function(p, gamma = 1, delta = 0, lower.tail = TRUE, log.p = FALSE) {
 #'   \eqn{\delta \ge 0} so that \code{shape2 >= 1}. Can be a scalar or a vector.
 #'   Default: 0.0 (leading to \code{shape2 = 1}, i.e., Uniform).
 #'
-#' @return A numeric vector of length \code{n} containing random deviates from the
-#'   Beta(\eqn{\gamma, \delta+1}) distribution, with values in (0, 1). The length
-#'   of the result is determined by \code{n} and the recycling rule applied to
-#'   the parameters (\code{gamma}, \code{delta}). An out-of-bound or missing parameter is an
-#'   error, not a return value: the wrapper stops with a message naming the
-#'   parameter. An infinite parameter is not currently intercepted there and
-#'   reaches the C++ layer, which treats it as invalid.
+#' @return A numeric vector of length \code{n} (or \code{length(n)} if
+#'   \code{length(n) > 1}) containing random deviates from the
+#'   Beta(\eqn{\gamma, \delta+1}) distribution, with values in (0, 1). Parameter
+#'   vectors (\code{gamma}, \code{delta}) are recycled or truncated to match the
+#'   requested sample size. An out-of-bound or missing parameter is an error,
+#'   not a return value: the wrapper stops with a message naming the parameter.
+#'   An infinite parameter is not currently intercepted there and reaches the
+#'   C++ layer, which treats it as invalid.
 #'
 #' @details
 #' This function generates samples from a Beta distribution with parameters
@@ -443,9 +445,9 @@ qbeta_ <- function(p, gamma = 1, delta = 0, lower.tail = TRUE, log.p = FALSE) {
 #' It is therefore also equivalent to the McDonald (Mc)/Beta Power distribution
 #' (\code{\link{rmc}}) with \eqn{\lambda = 1}.
 #'
-#' The function likely calls R's underlying \code{rbeta} function but ensures
-#' consistent parameter recycling and handling within the C++ environment,
-#' matching the style of other functions in the related families.
+#' The C++ implementation calls R's Mathlib \code{rbeta} while ensuring
+#' consistent parameter recycling and handling across all seven families in the
+#' package.
 #'
 #' @references
 #' Johnson, N. L., Kotz, S., & Balakrishnan, N. (1995). *Continuous Univariate
@@ -478,7 +480,7 @@ qbeta_ <- function(p, gamma = 1, delta = 0, lower.tail = TRUE, log.p = FALSE) {
 #' @export
 rbeta_ <- function(n, gamma = 1, delta = 0) {
   # Input validation
-  if (length(n) > 1) n <- length(n)
+  if (length(n) > 1L || (length(n) == 0L && is.numeric(n))) n <- length(n)
   # n = 0 is legal and yields numeric(0), as stats::rbeta(0, 2, 3) does.
   # Negative and missing n stay errors, which is also what base R does.
   # A size that does not fit an integer is rejected before as.integer()
@@ -684,7 +686,6 @@ llbeta <- function(par, data) {
 #' *81*(7), 883-898.
 #' \doi{10.1080/00949650903530745}
 #'
-#' (Note: Specific gradient formulas might be derived or sourced from additional references).
 #'
 #' @seealso
 #' \code{\link{grgkw}}, \code{\link{grmc}} (related gradients),
@@ -799,7 +800,6 @@ grbeta <- function(par, data) {
 #' *81*(7), 883-898.
 #' \doi{10.1080/00949650903530745}
 #'
-#' (Note: Specific Hessian formulas might be derived or sourced from additional references).
 #'
 #' @seealso
 #' \code{\link{hsgkw}}, \code{\link{hsmc}} (related Hessians),

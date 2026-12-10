@@ -31,10 +31,13 @@ NULL
 
 
 ## usethis namespace: start
-#' @importFrom Rcpp sourceCpp evalCpp
-#' @import graphics
+#' @importFrom Rcpp evalCpp
 ## usethis namespace: end
 NULL
 
 #' @useDynLib gkwdist, .registration = TRUE
 NULL
+
+.onUnload <- function(libpath) {
+  library.dynam.unload("gkwdist", libpath)
+}

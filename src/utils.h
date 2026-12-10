@@ -274,11 +274,11 @@ inline double gkw_log_inv_link(double log_w, double beta) {
  */
 inline double gkw_log_ibeta_cf(double x, double a, double b, double log_prefix) {
   const double TINY = 1.0e-300;   // floor that keeps Lentz denominators nonzero
-  const int MAX_ITER = 200;
+  const int MAX_ITER = 400;
   const double qab = a + b, qap = a + 1.0, qam = a - 1.0;
 
   double c = 1.0;
-  double d = 1.0 - qab * x / qap;
+  double d = ((a - b) * x + a * ((1.0 - x) - x) + 1.0) / qap;
   if (std::fabs(d) < TINY) d = TINY;
   d = 1.0 / d;
   double h = d;
@@ -286,8 +286,8 @@ inline double gkw_log_ibeta_cf(double x, double a, double b, double log_prefix) 
   for (int m = 1; m <= MAX_ITER; ++m) {
     const double m2 = 2.0 * m;
 
-    // Even step of the fraction
-    double aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    // Even step of the fraction (divide before multiplying to avoid overflow for huge a, b)
+    double aa = (m / (qam + m2)) * ((b - m) / (a + m2)) * x;
     d = 1.0 + aa * d;
     if (std::fabs(d) < TINY) d = TINY;
     c = 1.0 + aa / c;
@@ -296,7 +296,7 @@ inline double gkw_log_ibeta_cf(double x, double a, double b, double log_prefix) 
     h *= d * c;
 
     // Odd step of the fraction
-    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    aa = -((a + m) / (a + m2)) * ((qab + m) / (qap + m2)) * x;
     d = 1.0 + aa * d;
     if (std::fabs(d) < TINY) d = TINY;
     c = 1.0 + aa / c;
@@ -337,6 +337,13 @@ inline double gkw_pbeta(double x, double a, double b, bool lower_tail, bool log_
   const double aa = lower_tail ? a : b;
   const double bb = lower_tail ? b : a;
 
+  // TOMS-708's basym evaluates min(aa, bb) >= 100 directly in log space to full
+  // double precision without underflow; R::pbeta only loses deep log tails in
+  // bpser/bgrat when min(aa, bb) < 100.
+  if (aa >= 100.0 && bb >= 100.0) {
+    return R::pbeta(x, a, b, lower_tail, log_p);
+  }
+
   if (xx > 0.0 && xx < (aa + 1.0) / (aa + bb + 2.0)) {
     // Cheap screen for ordinary arguments. log(t) >= 1 - 1/t bounds
     // aa log(xx) + bb log(1 - xx) from below, and for bb >= 1 the prefix is at
@@ -346,10 +353,22 @@ inline double gkw_pbeta(double x, double a, double b, bool lower_tail, bool log_
       return R::pbeta(x, a, b, lower_tail, log_p);
     }
 
-    // log(xx) and log(1 - xx), each taken from x itself
+    // log(xx) and log(1 - xx), each taken from x itself.
+    // For large aa + bb, use R::dbeta(..., give_log = 1) (Loader's saddle-point
+    // deviance bd0) so symmetric large parameters do not lose digits by
+    // subtracting aa*log(xx) + bb*log(1 - xx) from lbeta(aa, bb). For moderate
+    // aa + bb the direct sum avoids an extra rounding step and stays bit-exact.
     const double log_xx = lower_tail ? std::log(x) : std::log1p(-x);
     const double log_1m = lower_tail ? std::log1p(-x) : std::log(x);
-    const double log_prefix = aa * log_xx + bb * log_1m - std::log(aa) - R::lbeta(aa, bb);
+    double log_prefix;
+    if (aa + bb > 1000.0) {
+      const double log_d = R::dbeta(xx, aa, bb, /*give_log=*/1);
+      log_prefix = std::isfinite(log_d)
+          ? (log_xx + log_1m - std::log(aa) + log_d)
+          : (aa * log_xx + bb * log_1m - std::log(aa) - R::lbeta(aa, bb));
+    } else {
+      log_prefix = aa * log_xx + bb * log_1m - std::log(aa) - R::lbeta(aa, bb);
+    }
 
     // The fraction is 2F1(aa + bb, 1; aa + 1; xx) >= 1 (all terms positive),
     // so a prefix above the skip level cannot be deep tail
@@ -359,6 +378,23 @@ inline double gkw_pbeta(double x, double a, double b, bool lower_tail, bool log_
     }
   }
   return R::pbeta(x, a, b, lower_tail, log_p);
+}
+
+/**
+ * gkw_log_a_beta: log(a) + lbeta(a, b) = lgamma(a + 1) + lgamma(b) - lgamma(a + b)
+ * without cancellation as a -> 0+.
+ */
+inline double gkw_log_a_beta(double a, double b) {
+  if (a < 1.0e-5 * std::min(1.0, b)) {
+    const double d1 = R::digamma(1.0) - R::digamma(b);
+    const double d2 = R::trigamma(1.0) - R::trigamma(b);
+    const double d3 = R::psigamma(1.0, 2) - R::psigamma(b, 2);
+    return a * (d1 + a * (0.5 * d2 + (a / 6.0) * d3));
+  }
+  if (a < 1.0e-2 && b < 100.0) {
+    return std::lgamma(a + 1.0) + std::lgamma(b) - std::lgamma(a + b);
+  }
+  return std::log(a) + R::lbeta(a, b);
 }
 
 /**
@@ -376,7 +412,7 @@ inline double gkw_pbeta_from_log(double log_y, double a, double b,
   if (!(log_y < LOG_DBL_MIN)) {
     return gkw_pbeta(std::exp(log_y), a, b, lower_tail, log_p);
   }
-  double log_F = a * log_y - std::log(a) - R::lbeta(a, b);
+  double log_F = a * log_y - gkw_log_a_beta(a, b);
   if (log_F > 0.0) log_F = 0.0;
   if (lower_tail) return log_p ? log_F : std::exp(log_F);
   return log_p ? gkw_log1mexp(log_F) : -std::expm1(log_F);
@@ -396,7 +432,7 @@ inline double gkw_log_qbeta_tiny(double pp, double a, double b,
   double log_F;
   if (lower_tail) log_F = log_p ? pp : std::log(pp);
   else            log_F = log_p ? gkw_log1mexp(pp) : std::log1p(-pp);
-  return (log_F + std::log(a) + R::lbeta(a, b)) / a;
+  return (log_F + gkw_log_a_beta(a, b)) / a;
 }
 
 /**
@@ -420,14 +456,133 @@ inline void gkw_log_qbeta(double pp, double a, double b,
   const double y = R::qbeta(pp, a, b, lower_tail, log_p);
   if (y > 0.5) {
     const double omy = R::qbeta(pp, b, a, !lower_tail, log_p);
-    log_1my = (omy >= DBL_MIN_NORMAL) ? std::log(omy)
-                                      : gkw_log_qbeta_tiny(pp, b, a, !lower_tail, log_p);
-    log_y = std::log1p(-omy);
+    if (omy >= DBL_MIN_NORMAL) {
+      log_1my = std::log(omy);
+      log_y   = std::log1p(-omy);
+    } else {
+      log_1my = gkw_log_qbeta_tiny(pp, b, a, !lower_tail, log_p);
+      log_y   = gkw_log1mexp(log_1my);
+    }
   } else {
-    log_y = (y >= DBL_MIN_NORMAL) ? std::log(y)
-                                  : gkw_log_qbeta_tiny(pp, a, b, lower_tail, log_p);
-    log_1my = std::log1p(-y);
+    if (y >= DBL_MIN_NORMAL) {
+      log_y   = std::log(y);
+      log_1my = std::log1p(-y);
+    } else {
+      log_y   = gkw_log_qbeta_tiny(pp, a, b, lower_tail, log_p);
+      log_1my = gkw_log1mexp(log_y);
+    }
   }
+}
+
+/**
+ * gkw_one_plus_t_over_1mexp: 1 + t / (1 - exp(t)) for t <= 0 without
+ * cancellation near t = 0.
+ *
+ * Used in analytical Hessians for 1 + beta*(log_v - R) = 1 + t / (1 - exp(t))
+ * with t = beta*log_v, and 1 + lambda*(log_w - W) with t = lambda*log_w.
+ */
+inline double gkw_one_plus_t_over_1mexp(double t) {
+  if (t >= -0.25) {
+    const double t2 = t * t;
+    return t * (0.5 + t * (-1.0 / 12.0 + t2 * (1.0 / 720.0 + t2 * (
+             -1.0 / 30240.0 + t2 * (1.0 / 1209600.0 - t2 / 47900160.0)))));
+  }
+  return 1.0 + t / (-std::expm1(t));
+}
+
+/**
+ * gkw_phi_1m_cu_over_1m1muc: Phi(u, c) = 1 - c*u / (1 - (1 - u)^c) for
+ * u = exp(log_u) in (0, 1) and c > 0, without cancellation as u -> 0 or c -> 1.
+ *
+ * Appears in analytical Hessians as:
+ *   log(x) - P + beta*P - Q      = (log(x) / v) * Phi(x^alpha, beta)
+ *   lambda*R - V + log(v) - R    = (log(v) / w) * Phi(v^beta, lambda)
+ *   lambda*Q - U + (log(x) - P + beta*P - Q)
+ *                                = (log(x) / v) * (1 - (beta*x^alpha / w) * Phi(v^beta, lambda))
+ */
+inline double gkw_phi_1m_cu_over_1m1muc(double log_u, double c, double log_1mc) {
+  if (c == 1.0) return 0.0;
+  const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
+  // When log_u == 0 (or subnormal so 1 - u <= DBL_MIN), u = 1 and Phi(1, c) = 1 - c.
+  if (log_u >= -DBL_MIN_NORMAL) return 1.0 - c;
+
+  const double u = std::exp(log_u);
+  const double log_cu = std::log(c) + log_u;
+  const double cu = std::exp(log_cu);
+
+  // Small u and small c*u: exact binomial ratio S / (1 + S), where
+  // 1 - (1 - u)^c = c*u*(1 + S) and a_m = a_{m-1} * (-(c - m) * u / (m + 1)).
+  // Use (c - m) * u directly whenever u is normal and c is moderate to avoid
+  // cu - m*u cancellation when c is close to 1 or a small integer.
+  if (u < 0.1 && cu < 0.1) {
+    const bool use_direct = (u >= DBL_MIN_NORMAL && c < 1.0e100);
+    double term = use_direct ? (-0.5 * (c - 1.0) * u) : (-0.5 * (cu - u));
+    double sum = term;
+    for (int m = 2; m <= 32; ++m) {
+      term *= use_direct ? (-(c - m) * u / (m + 1.0)) : (-(cu - m * u) / (m + 1.0));
+      sum += term;
+      if (std::fabs(term) <= 1.0e-17 * std::fabs(sum)) break;
+    }
+    return sum / (1.0 + sum);
+  }
+
+  // c near 1 (with u >= ~0.095): factor out eps = c - 1 to avoid cancellation.
+  if (std::fabs(c - 1.0) < 0.05) {
+    const double eps = c - 1.0;
+    const double log_v = gkw_log1mexp(log_u);
+    const double v = std::exp(log_v);
+    const double z = eps * log_v;
+    double expm1_minus_z;
+    if (std::fabs(z) < 0.1) {
+      expm1_minus_z = z * z * (0.5 + z * (1.0 / 6.0 + z * (1.0 / 24.0 +
+                        z * (1.0 / 120.0 + z * (1.0 / 720.0 + z * (1.0 / 5040.0 +
+                        z * (1.0 / 40320.0 + z / 362880.0)))))));
+    } else {
+      expm1_minus_z = std::expm1(z) - z;
+    }
+    const double num = -eps * (v * log_v + u) - v * expm1_minus_z;
+    return num / std::exp(log_1mc);
+  }
+
+  return 1.0 - std::exp(log_cu - log_1mc);
+}
+
+/**
+ * gkw_trigamma_diff: R::trigamma(a) - R::trigamma(a + s) for a > 0, s > 0,
+ * without catastrophic cancellation when a >> s.
+ */
+inline double gkw_trigamma_diff(double a, double s) {
+  if (s >= 1.0 && s <= 20.0 && s == std::round(s)) {
+    const int k = static_cast<int>(s);
+    double sum = 0.0;
+    for (int j = 0; j < k; ++j) {
+      const double inv = 1.0 / (a + j);
+      sum += inv * inv;
+    }
+    return sum;
+  }
+  if (a >= 100.0) {
+    // Factored Bernoulli asymptotic series of psi_1(a) - psi_1(a + s):
+    // u^m - v^m = (u - v) * sum_{j=0}^{m-1} u^{m-1-j} v^j with zero subtraction.
+    const double u = 1.0 / a;
+    const double v = 1.0 / (a + s);
+    // Avoid premature u * v underflow (and a + s overflow) for a, s >= 1e155
+    const double ratio = (s > a) ? (1.0 / (1.0 + a / s)) : ((s / a) / (1.0 + s / a));
+    const double d1 = u * ratio;
+    const double u2 = u * u, uv = u * v, v2 = v * v;
+    const double d2 = d1 * (u + v);
+    const double d3 = d1 * (u2 + uv + v2);
+    const double u4 = u2 * u2, v4 = v2 * v2;
+    const double d5 = d1 * (u4 + u2 * uv + u2 * v2 + uv * v2 + v4);
+    const double u6 = u4 * u2, v6 = v4 * v2;
+    const double d7 = d1 * (u6 + u4 * uv + u4 * v2 + u2 * uv * v2 + u2 * v4 + uv * v4 + v6);
+    const double u8 = u4 * u4, v8 = v4 * v4;
+    const double d9 = d1 * (u8 + u6 * uv + u6 * v2 + u4 * uv * v2 + u4 * v4 +
+                            u2 * uv * v4 + u2 * v6 + uv * v6 + v8);
+    return d1 + 0.5 * d2 + (1.0 / 6.0) * d3 - (1.0 / 30.0) * d5 +
+           (1.0 / 42.0) * d7 - (1.0 / 30.0) * d9;
+  }
+  return R::trigamma(a) - R::trigamma(a + s);
 }
 
 /**
@@ -626,26 +781,16 @@ inline double safe_pow(double x, double y) {
     bool y_is_odd = (std::fmod(std::abs(y_rounded), 2.0) == 1.0);
     double abs_x = -x;  // x is negative, so -x is positive
     
-    // Compute absolute result using logarithmic method for stability
+    // Compute |x|^y directly using signed y so overflow/underflow checks
+    // apply to the actual exponent rather than |y|.
     double log_abs_x = std::log(abs_x);
-    double log_result = std::abs(y) * log_abs_x;
+    double log_result = y * log_abs_x;
     
     // Check for overflow/underflow
     if (log_result > LOG_DBL_MAX_EXACT) {
       return y_is_odd ? R_NegInf : R_PosInf;
     }
-    if (log_result < LOG_DBL_MIN) {
-      return 0.0;
-    }
-    
-    double abs_result = std::exp(log_result);
-    
-    // Apply sign based on whether y is odd and whether we're inverting
-    if (y < 0) {
-      // Negative exponent: invert result
-      if (abs_result == 0.0) return y_is_odd ? R_NegInf : R_PosInf;
-      abs_result = 1.0 / abs_result;
-    }
+    double abs_result = safe_exp(log_result);
     
     return y_is_odd ? -abs_result : abs_result;
   }
@@ -791,6 +936,10 @@ inline arma::vec vec_safe_pow(const arma::vec& x, double y) {
     return x;
   }
 
+  if (n == 0) {
+    return result;
+  }
+
   // Fast SIMD path: y > 0, all x positive — typical distribution case (data in (0,1)).
   // arma::exp(y*arma::log(x)) is fully auto-vectorizable; the branch-heavy scalar loop below is not.
   if (y > 0.0 && y < EXTREME_EXPONENT && x.min() > 0.0) {
@@ -841,15 +990,12 @@ inline arma::vec vec_safe_pow(const arma::vec& x, double y) {
       } else {
         double abs_xi = -xi;
         double log_abs_xi = std::log(abs_xi);
-        double log_result = std::abs(y) * log_abs_xi;
+        double log_result = y * log_abs_xi;
         
-        if (log_result > LOG_DBL_MAX) {
+        if (log_result > LOG_DBL_MAX_EXACT) {
           result(i) = y_is_odd ? R_NegInf : R_PosInf;
-        } else if (log_result < LOG_DBL_MIN) {
-          result(i) = 0.0;
         } else {
-          double abs_result = std::exp(log_result);
-          if (y < 0) abs_result = 1.0 / abs_result;
+          double abs_result = safe_exp(log_result);
           result(i) = y_is_odd ? -abs_result : abs_result;
         }
       }
@@ -992,6 +1138,11 @@ inline arma::uvec check_pars_vec(const arma::vec& alpha,
                                  const arma::vec& delta,
                                  const arma::vec& lambda,
                                  bool strict = false) {
+  if (alpha.n_elem == 0 || beta.n_elem == 0 || gamma.n_elem == 0 ||
+      delta.n_elem == 0 || lambda.n_elem == 0) {
+    return arma::uvec();
+  }
+
   // Find maximum length for recycling
   size_t n = std::max({alpha.n_elem, beta.n_elem, gamma.n_elem,
                       delta.n_elem, lambda.n_elem});
@@ -1210,7 +1361,7 @@ inline bool check_bp_pars(double gamma, double delta, double lambda, bool strict
 /**
  * check_kw_pars: Validate parameters for Kumaraswamy (Kw) distribution
  * 
- * Kw is GKw with gamma = delta = lambda = 1: Kw(α, β) = GKw(α, β, 1, 0, 1)
+ * Kw is GKw with gamma = 1, delta = 0, lambda = 1: Kw(α, β) = GKw(α, β, 1, 0, 1)
  * 
  * Parameter constraints:
  *   alpha > 0
@@ -1253,10 +1404,10 @@ inline bool check_kw_pars(double alpha, double beta, bool strict = false) {
  * 
  * Parameter constraints:
  *   gamma > 0  (shape1)
- *   delta > 0  (shape2, note: must be POSITIVE for Beta, unlike GKw where >= 0)
+ *   delta >= 0 (shape2 is delta + 1, consistent with GKw)
  * 
  * @param gamma Shape parameter 1 (must be > 0)
- * @param delta Shape parameter 2 (must be > 0)
+ * @param delta Shape parameter 2 minus 1 (must be >= 0)
  * @param strict Enable strict bounds checking
  * @return true if parameters are valid, false otherwise
  */

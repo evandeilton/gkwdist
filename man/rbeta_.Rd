@@ -18,13 +18,14 @@ scalar or a vector. Default: 1.0.}
 Default: 0.0 (leading to \code{shape2 = 1}, i.e., Uniform).}
 }
 \value{
-A numeric vector of length \code{n} containing random deviates from the
-Beta(\eqn{\gamma, \delta+1}) distribution, with values in (0, 1). The length
-of the result is determined by \code{n} and the recycling rule applied to
-the parameters (\code{gamma}, \code{delta}). An out-of-bound or missing parameter is an
-error, not a return value: the wrapper stops with a message naming the
-parameter. An infinite parameter is not currently intercepted there and
-reaches the C++ layer, which treats it as invalid.
+A numeric vector of length \code{n} (or \code{length(n)} if
+\code{length(n) > 1}) containing random deviates from the
+Beta(\eqn{\gamma, \delta+1}) distribution, with values in (0, 1). Parameter
+vectors (\code{gamma}, \code{delta}) are recycled or truncated to match the
+requested sample size. An out-of-bound or missing parameter is an error,
+not a return value: the wrapper stops with a message naming the parameter.
+An infinite parameter is not currently intercepted there and reaches the
+C++ layer, which treats it as invalid.
 }
 \description{
 Generates random deviates from the standard Beta distribution, using a
@@ -46,9 +47,9 @@ by setting \eqn{\alpha = 1}, \eqn{\beta = 1}, and \eqn{\lambda = 1}.
 It is therefore also equivalent to the McDonald (Mc)/Beta Power distribution
 (\code{\link{rmc}}) with \eqn{\lambda = 1}.
 
-The function likely calls R's underlying \code{rbeta} function but ensures
-consistent parameter recycling and handling within the C++ environment,
-matching the style of other functions in the related families.
+The C++ implementation calls R's Mathlib \code{rbeta} while ensuring
+consistent parameter recycling and handling across all seven families in the
+package.
 }
 \examples{
 set.seed(123)

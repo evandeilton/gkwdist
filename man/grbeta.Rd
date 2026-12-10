@@ -76,8 +76,6 @@ Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
 distributions. \emph{Journal of Statistical Computation and Simulation},
 \emph{81}(7), 883-898.
 \doi{10.1080/00949650903530745}
-
-(Note: Specific gradient formulas might be derived or sourced from additional references).
 }
 \seealso{
 \code{\link{grgkw}}, \code{\link{grmc}} (related gradients),

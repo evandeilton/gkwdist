@@ -33,7 +33,7 @@ Generalized Kumaraswamy (GKw) distribution where \eqn{\alpha = 1} and
 \eqn{\beta = 1}. This function is suitable for maximum likelihood estimation.
 }
 \details{
-The McDonald (Mc) distribution is the GKw distribution (\code{\link{dmc}})
+The McDonald (Mc) distribution is the GKw distribution (\code{\link{dgkw}})
 with \eqn{\alpha=1} and \eqn{\beta=1}. Its probability density function (PDF) is:
 \deqn{
 f(x | \theta) = \frac{\lambda}{B(\gamma,\delta+1)} x^{\gamma \lambda - 1} (1 - x^\lambda)^\delta

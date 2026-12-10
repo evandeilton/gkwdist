@@ -172,6 +172,7 @@ Rcpp::NumericVector dekw(
   // Initialize result with appropriate default
   arma::vec out(N);
   out.fill(log_prob ? R_NegInf : 0.0);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; i++) {
     // Extract recycled parameters
@@ -182,6 +183,7 @@ Rcpp::NumericVector dekw(
     
     // Validate parameters
     if (!check_ekw_pars(a, b, l)) {
+      bad_par = true;
       continue;
     }
     
@@ -242,6 +244,10 @@ Rcpp::NumericVector dekw(
     out(i) = log_prob ? log_pdf : safe_exp(log_pdf);
   }
   
+  if (bad_par) {
+    gkw_warning("dekw: invalid parameters");
+  }
+  
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
 }
 
@@ -296,6 +302,7 @@ Rcpp::NumericVector pekw(
   size_t N = std::max({q.n_elem, a_vec.n_elem, b_vec.n_elem, l_vec.n_elem});
   
   arma::vec out(N);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; i++) {
     // Extract recycled parameters
@@ -307,6 +314,7 @@ Rcpp::NumericVector pekw(
     // Validate parameters
     if (!check_ekw_pars(a, b, l)) {
       out(i) = NA_REAL;
+      bad_par = true;
       continue;
     }
     
@@ -354,6 +362,10 @@ Rcpp::NumericVector pekw(
     // 1 - p or log(p) from a value that has already lost its digits.
     double lg = lower_tail ? log_cdf : log_surv;
     out(i) = log_p ? lg : std::exp(lg);
+  }
+  
+  if (bad_par) {
+    gkw_warning("pekw: NAs produced");
   }
   
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
@@ -410,6 +422,7 @@ Rcpp::NumericVector qekw(
   size_t N = std::max({p.n_elem, a_vec.n_elem, b_vec.n_elem, l_vec.n_elem});
   
   arma::vec out(N);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; i++) {
     // Extract recycled parameters
@@ -421,6 +434,7 @@ Rcpp::NumericVector qekw(
     // Validate parameters
     if (!check_ekw_pars(a, b, l)) {
       out(i) = NA_REAL;
+      bad_par = true;
       continue;
     }
     
@@ -465,6 +479,10 @@ Rcpp::NumericVector qekw(
     double log_w   = log_u / l;
     double log_1mw = gkw_log1mexp_pow(log_1mu, log_u, log_w, 1.0 / l);
     out(i) = std::exp(gkw_log_inv_link_s(log_w, log_1mw, b) / a);
+  }
+  
+  if (bad_par) {
+    gkw_warning("qekw: NAs produced");
   }
   
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
@@ -554,7 +572,11 @@ Rcpp::NumericVector rekw(
     // before; only the inversion that follows it changes.
     // gkw_log_inv_link() as in qekw(); with lambda = 0.01 the bare form drew
     // 55 exact zeros per 1e5.
-    out(i) = std::exp(gkw_log_inv_link(std::log(U) / l, b) / a);
+    double log_u   = std::log(U);
+    double log_1mu = std::log1p(-U);
+    double log_w   = log_u / l;
+    double log_1mw = gkw_log1mexp_pow(log_1mu, log_u, log_w, 1.0 / l);
+    out(i) = std::exp(gkw_log_inv_link_s(log_w, log_1mw, b) / a);
   }
 
   if (bad_par) {
@@ -614,43 +636,34 @@ double llekw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
-  if (x.n_elem < 1) return R_PosInf;
-  if (arma::any(x <= 0.0) || arma::any(x >= 1.0)) return R_PosInf;
+  if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0.0) || arma::any(x >= 1.0)) return R_PosInf;
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
 
   // Constant term: n * [log(λ) + log(α) + log(β)]
   double log_alpha = safe_log(alpha);
   double log_beta = safe_log(beta);
   double log_lambda = safe_log(lambda);
-  double const_term = n * (log_lambda + log_alpha + log_beta);
+  double const_term = static_cast<double>(n) * (log_lambda + log_alpha + log_beta);
 
   // Initialize accumulators
   double sum_term1 = 0.0;  // (α-1) * Σlog(x)
   double sum_term2 = 0.0;  // (β-1) * Σlog(v)
   double sum_term3 = 0.0;  // (λ-1) * Σlog(w)
 
-  // Everything below stays in log space. Forming v = 1 - x^α or w = 1 - v^β as
-  // doubles loses all significance once x^α or v^β rounds to 1, which happens
-  // routinely for small x and moderate α; gkw_log1mexp() keeps full precision there.
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
 
     // Term 1: (α-1) * log(x)
-    sum_term1 += (alpha - 1.0) * log_xi;
+    if (alpha != 1.0) sum_term1 += (alpha - 1.0) * log_xi;
 
-    // log(v) where v = 1 - x^α, and log(w) where w = 1 - v^β, from the shared
-    // chain. The bare log1mexp(beta * log_v) returned -Inf once log_v
-    // underflowed, and llekw() then plateaued at +Inf -- for alpha >= 162 on
-    // x = c(.01,.3,.6,.9), where the nested llkkw(delta = 0) gives 1528.8.
-    double log_x_alpha, log_v, log_v_beta, log_w;
-    ekw_log_chain(log_xi, alpha, beta, log_x_alpha, log_v, log_v_beta, log_w);
-
-    // Term 2: (β-1) * log(v)
-    sum_term2 += (beta - 1.0) * log_v;
-
-    // Term 3: (λ-1) * log(w)
-    sum_term3 += (lambda - 1.0) * log_w;
+    // log(v) and log(w) from the shared chain; guard zero coefficients to avoid 0 * -Inf = NaN.
+    if (beta != 1.0 || lambda != 1.0) {
+      double log_x_alpha, log_v, log_v_beta, log_w;
+      ekw_log_chain(log_xi, alpha, beta, log_x_alpha, log_v, log_v_beta, log_w);
+      if (beta != 1.0)   sum_term2 += (beta - 1.0) * log_v;
+      if (lambda != 1.0) sum_term3 += (lambda - 1.0) * log_w;
+    }
   }
 
   // Combine all terms
@@ -690,6 +703,7 @@ double llekw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
 Rcpp::NumericVector grekw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 3) {
+    gkw_warning("Parameter vector must have at least 3 elements for EKw");
     return Rcpp::NumericVector(3, R_NaN);
   }
   
@@ -700,37 +714,27 @@ Rcpp::NumericVector grekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   
   // Validate parameters using consistent checker
   if (!check_ekw_pars(alpha, beta, lambda)) {
+    gkw_warning("Invalid parameters in grekw");
     return Rcpp::NumericVector(3, R_NaN);
   }
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
   if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+    gkw_warning("Data must be strictly in (0,1) and non-empty for grekw");
     return Rcpp::NumericVector(3, R_NaN);
   }
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
+  const double nd = static_cast<double>(n);
   Rcpp::NumericVector grad(3, 0.0);
 
   // Initialize gradient accumulators
-  double d_alpha = n / alpha;
-  double d_beta = n / beta;
-  double d_lambda = n / lambda;
+  double d_alpha = nd / alpha;
+  double d_beta = nd / beta;
+  double d_lambda = nd / lambda;
 
-  // Notation, all per observation and all evaluated from logarithms:
-  //   P = ∂log(v)/∂α = -log(x) * exp(log(x^α) - log(v))
-  //   S = v^β / w    = exp(β*log(v) - log(w))
-  //   Q = ∂log(w)/∂α = -β * P * S
-  //   R = ∂log(w)/∂β = -log(v) * S
-  // Writing each ratio as a single exp() of a difference of logs avoids the
-  // 0/0 and tiny/tiny divisions that the direct v, w forms degenerate into.
-  //
-  // Q and R are not formed from S. Once x^alpha underflows, S = v^beta/w has
-  // overflowed to +Inf while P and log(v) are 0 or subnormal, and the products
-  // -beta*P*S and -log(v)*S came back NaN or Inf although both are ordinary:
-  // Q -> log(x) and R -> 1/beta. Each is one exp() of a sum of logs, as in
-  // grbkw() and grkkw(), and log(w) comes from the bridged chain.
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
     d_alpha += log_xi;
 
@@ -739,15 +743,17 @@ Rcpp::NumericVector grekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
     d_beta += log_v;
     d_lambda += log_w;
 
-    double P = -log_xi * std::exp(log_x_alpha - log_v);
-    double Q = beta * log_xi * std::exp(log_x_alpha + (beta - 1.0) * log_v - log_w);
-    double R = -ekw_mul_small_log(log_v, log_x_alpha, log_v_beta - log_w);
-
-    // ∂ℓ/∂α += (β-1) * P + (λ-1) * Q
-    d_alpha += (beta - 1.0) * P + (lambda - 1.0) * Q;
-
-    // ∂ℓ/∂β += (λ-1) * R
-    d_beta += (lambda - 1.0) * R;
+    // ∂ℓ/∂α += (β-1) * P + (λ-1) * Q, guarded on zero coefficients
+    if (beta != 1.0) {
+      double P = -log_xi * std::exp(log_x_alpha - log_v);
+      d_alpha += (beta - 1.0) * P;
+    }
+    if (lambda != 1.0) {
+      double Q = beta * log_xi * std::exp(log_x_alpha + (beta - 1.0) * log_v - log_w);
+      double R = -ekw_mul_small_log(log_v, log_x_alpha, log_v_beta - log_w);
+      d_alpha += (lambda - 1.0) * Q;
+      d_beta  += (lambda - 1.0) * R;
+    }
   }
 
   // A component that is still not finite here is a genuine boundary, and the
@@ -800,6 +806,7 @@ Rcpp::NumericMatrix hsekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   
   // Validate parameter vector length
   if (par.size() < 3) {
+    gkw_warning("Parameter vector must have at least 3 elements for EKw");
     return nanH;
   }
   
@@ -810,60 +817,60 @@ Rcpp::NumericMatrix hsekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   
   // Validate parameters using consistent checker
   if (!check_ekw_pars(alpha, beta, lambda)) {
+    gkw_warning("Invalid parameters in hsekw");
     return nanH;
   }
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
   if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0) || arma::any(x >= 1)) {
+    gkw_warning("Data must be strictly in (0,1) and non-empty for hsekw");
     return nanH;
   }
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
+  const double nd = static_cast<double>(n);
   
   // Initialize Hessian matrix
   arma::mat H(3, 3, arma::fill::zeros);
 
   // Constant diagonal terms
-  H(0, 0) = -n / (alpha * alpha);   // -n/alpha^2
-  H(1, 1) = -n / (beta * beta);     // -n/beta^2
-  H(2, 2) = -n / (lambda * lambda); // -n/lambda^2
+  H(0, 0) = -nd / (alpha * alpha);   // -n/alpha^2
+  H(1, 1) = -nd / (beta * beta);     // -n/beta^2
+  H(2, 2) = -nd / (lambda * lambda); // -n/lambda^2
 
-  // Same log-space quantities as the gradient:
-  //   P = dlog(v)/dalpha, S = v^beta/w, Q = dlog(w)/dalpha, R = dlog(w)/dbeta
-  // and their derivatives, each obtained by differentiating the logarithms:
-  //   dP/dalpha = P*(log(x) - P)
-  //   dQ/dalpha = Q*(log(x) - P + beta*P - Q)
-  //   dQ/dbeta  = -P*S*(1 + beta*(log(v) - R))
-  //   dR/dbeta  = R*(log(v) - R)
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
 
     double log_x_alpha, log_v, log_v_beta, log_w;
     ekw_log_chain(log_xi, alpha, beta, log_x_alpha, log_v, log_v_beta, log_w);
 
-    // PS stands for -P*S and Q for -beta*P*S, each one exp() of a sum of logs
-    // so that neither factor has to be representable on its own; see grekw().
     double P  = -log_xi * std::exp(log_x_alpha - log_v);
     double PS =  log_xi * std::exp(log_x_alpha + (beta - 1.0) * log_v - log_w);
     double Q  =  beta * PS;
     double R  = -ekw_mul_small_log(log_v, log_x_alpha, log_v_beta - log_w);
 
-    double dP_dalpha = P * (log_xi - P);
-    double dQ_dalpha = Q * (log_xi - P + beta * P - Q);
-    double dQ_dbeta  = PS * (1.0 + beta * (log_v - R));
-    double dR_dbeta  = R * (log_v - R);
+    // d2l/dalpha^2, d2l/dalpha dbeta, d2l/dbeta^2 with cancellation-free forms:
+    //   dQ/dalpha = beta * (log x)^2 * exp(log_x_alpha + (beta - 2)*log_v - log_w) * Phi(x^alpha, beta)
+    //   dQ/dbeta  = PS * (1 + beta*log_v / (1 - v^beta))
+    if (beta != 1.0) {
+      double dP_dalpha = P * (log_xi - P);
+      H(0, 0) += (beta - 1.0) * dP_dalpha;
+    }
+    if (lambda != 1.0) {
+      double phi1 = gkw_phi_1m_cu_over_1m1muc(log_x_alpha, beta, log_w);
+      double dQ_dalpha = (phi1 == 0.0) ? 0.0
+          : (beta * std::exp(log_x_alpha + 2.0 * std::log(-log_xi) +
+                             (beta - 2.0) * log_v - log_w) * phi1);
+      double dQ_dbeta = PS * gkw_one_plus_t_over_1mexp(log_v_beta);
+      double dR_dbeta = R * (log_v - R);
+      H(0, 0) += (lambda - 1.0) * dQ_dalpha;
+      H(0, 1) += (lambda - 1.0) * dQ_dbeta;
+      H(1, 1) += (lambda - 1.0) * dR_dbeta;
+    }
 
-    // d2l/dalpha^2
-    H(0, 0) += (beta - 1.0) * dP_dalpha + (lambda - 1.0) * dQ_dalpha;
-
-    // d2l/dalpha dbeta: P survives at beta = 1, it carries no (beta-1) factor
-    H(0, 1) += P + (lambda - 1.0) * dQ_dbeta;
-
-    // d2l/dbeta^2
-    H(1, 1) += (lambda - 1.0) * dR_dbeta;
-
-    // Mixed derivatives with lambda are the plain log-derivatives of w
+    // Mixed derivatives that carry no vanishing factor
+    H(0, 1) += P;
     H(0, 2) += Q;
     H(1, 2) += R;
   }

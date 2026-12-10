@@ -78,8 +78,15 @@ sqrt(diag(solve(hsekw(fit$par, x))))  # standard errors
 
 }
 \references{
-Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. (2012). The exponentiated
-Kumaraswamy distribution. \emph{Journal of the Franklin Institute}, \emph{349}(3),
+Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013). The exponentiated
+Kumaraswamy distribution and its log-transform. \emph{Brazilian Journal of
+Probability and Statistics}, \emph{27}(1), 31-53.
+\doi{10.1214/11-BJPS149}
+
+Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012). General results
+for the Kumaraswamy-G distribution. \emph{Journal of Statistical Computation and
+Simulation}, \emph{82}(7), 951-979.
+\doi{10.1080/00949655.2011.562504}
 
 Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
 distributions. \emph{Journal of Statistical Computation and Simulation},
@@ -89,8 +96,6 @@ distributions. \emph{Journal of Statistical Computation and Simulation},
 Kumaraswamy, P. (1980). A generalized probability density function for
 double-bounded random processes. \emph{Journal of Hydrology}, \emph{46}(1-2), 79-88.
 \doi{10.1016/0022-1694(80)90036-0}
-
-(Note: Specific Hessian formulas might be derived or sourced from additional references).
 }
 \seealso{
 \code{\link{hsgkw}} (parent distribution Hessian),

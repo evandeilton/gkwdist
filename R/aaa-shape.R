@@ -1,30 +1,51 @@
-# Internal: give a d/p/q result the shape of its first argument.
+# Internal: give a d/p/q result the shape attributes of the matching input.
 #
-# base R's density, distribution and quantile functions carry the input's
-# attributes through to the output --- dbeta(matrix(x, 2, 2), 2, 3) keeps its
-# dim, and dbeta(c(a = .2, b = .5), 2, 3) keeps its names --- so code that
-# indexes or plots the result by shape keeps working. This package dropped both.
+# Base R's density, distribution, and quantile functions copy structural
+# attributes (`dim`, `dimnames`, `names`, `tsp` / `ts` class) from the first
+# argument whose length matches the recycled output and carries attributes:
+#   dbeta(matrix(x, 2, 2), 2, 3)         -> keeps dim & dimnames
+#   dbeta(0.5, matrix(1:4, 2, 2), 2)     -> keeps dim from recycled alpha
+#   dbeta(ts(x), 2, 3)                   -> keeps tsp & class = "ts"
+#   dbeta(c(a = .2, b = .5), 2, 3)       -> keeps names
 #
-# The copy is conditional on the lengths agreeing, which is also what base R
-# does: once a recycled parameter makes the output longer than the first
-# argument, dim(dbeta(matrix(x, 2, 2), c(2, 3, 4, 5, 6), 3)) is NULL.
+# When a recycled parameter makes the output longer than an attributed input
+# (and has no attributes itself), the attributes are dropped, matching base R.
 #
 # @param out The numeric vector returned by the C++ routine.
-# @param x   The first argument of the calling function (x, q or p).
-# @return `out`, carrying `x`'s dim and dimnames, or its names.
+# @param x   The first argument of the calling function (x, q, or p).
+# @param ... Optional recycled parameter arguments to inspect if `x` does not
+#   supply attributes at length `length(out)`.
+# @return `out`, carrying matching structural attributes.
 # @noRd
-.shape_like <- function(out, x) {
-  if (length(out) != length(x)) {
+.shape_like <- function(out, x, ...) {
+  n_out <- length(out)
+  src <- NULL
+  if (length(x) == n_out && !is.null(attributes(x))) {
+    src <- x
+  } else if (...length() > 0L) {
+    args <- list(...)
+    for (a in args) {
+      if (length(a) == n_out && !is.null(attributes(a))) {
+        src <- a
+        break
+      }
+    }
+  }
+  if (is.null(src)) {
     return(out)
   }
-  d <- attr(x, "dim")
+  d <- attr(src, "dim")
   if (!is.null(d)) {
     dim(out) <- d
-    dn <- attr(x, "dimnames")
+    dn <- attr(src, "dimnames")
     if (!is.null(dn)) dimnames(out) <- dn
-  } else {
-    nm <- attr(x, "names")
-    if (!is.null(nm)) names(out) <- nm
+  }
+  nm <- attr(src, "names")
+  if (!is.null(nm)) names(out) <- nm
+  tsp_val <- attr(src, "tsp")
+  if (!is.null(tsp_val)) {
+    attr(out, "tsp") <- tsp_val
+    if (inherits(src, "ts")) class(out) <- class(src)
   }
   out
 }

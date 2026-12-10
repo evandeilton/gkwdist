@@ -20,13 +20,13 @@ Default: 0.0.}
 Default: 1.0.}
 }
 \value{
-A vector of length \code{n} containing random deviates from the Mc
-distribution, with values in (0, 1). The length of the result is determined
-by \code{n} and the recycling rule applied to the parameters (\code{gamma},
-\code{delta}, \code{lambda}). An out-of-bound or missing parameter is an
-error, not a return value: the wrapper stops with a message naming the
-parameter. An infinite parameter is not currently intercepted there and
-reaches the C++ layer, which treats it as invalid.
+A vector of length \code{n} (or \code{length(n)} if \code{length(n) > 1})
+containing random deviates from the Mc distribution, with values in (0, 1).
+Parameter vectors (\code{gamma}, \code{delta}, \code{lambda}) are recycled
+or truncated to match the requested sample size. An out-of-bound or missing
+parameter is an error, not a return value: the wrapper stops with a message
+naming the parameter. An infinite parameter is not currently intercepted
+there and reaches the C++ layer, which treats it as invalid.
 }
 \description{
 Generates random deviates from the McDonald (Mc) distribution (also known as

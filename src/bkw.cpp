@@ -217,6 +217,7 @@ Rcpp::NumericVector dbkw(
   // Initialize result with appropriate default
   arma::vec result(n);
   result.fill(log_prob ? R_NegInf : 0.0);
+  bool bad_par = false;
   
   for (size_t i = 0; i < n; ++i) {
     // Extract recycled parameters
@@ -228,6 +229,7 @@ Rcpp::NumericVector dbkw(
     
     // Validate parameters
     if (!check_bkw_pars(a, b, g, d)) {
+      bad_par = true;
       continue;
     }
     
@@ -297,6 +299,10 @@ Rcpp::NumericVector dbkw(
     result(i) = log_prob ? log_pdf : safe_exp(log_pdf);
   }
   
+  if (bad_par) {
+    gkw_warning("dbkw: invalid parameters");
+  }
+  
   return Rcpp::NumericVector(result.memptr(), result.memptr() + result.n_elem);
 }
 
@@ -356,6 +362,7 @@ Rcpp::NumericVector pbkw(
                       gamma_vec.n_elem, delta_vec.n_elem});
   
   arma::vec res(n);
+  bool bad_par = false;
   
   for (size_t i = 0; i < n; ++i) {
     // Extract recycled parameters
@@ -368,6 +375,7 @@ Rcpp::NumericVector pbkw(
     // Validate parameters
     if (!check_bkw_pars(a, b, g, d)) {
       res(i) = NA_REAL;
+      bad_par = true;
       continue;
     }
     
@@ -439,6 +447,10 @@ Rcpp::NumericVector pbkw(
     }
   }
   
+  if (bad_par) {
+    gkw_warning("pbkw: NAs produced");
+  }
+  
   return Rcpp::NumericVector(res.memptr(), res.memptr() + res.n_elem);
 }
 
@@ -497,6 +509,7 @@ Rcpp::NumericVector qbkw(
                       gamma_vec.n_elem, delta_vec.n_elem});
   
   arma::vec res(n);
+  bool bad_par = false;
   
   for (size_t i = 0; i < n; ++i) {
     // Extract recycled parameters
@@ -509,6 +522,7 @@ Rcpp::NumericVector qbkw(
     // Validate parameters
     if (!check_bkw_pars(a, b, g, d)) {
       res(i) = NA_REAL;
+      bad_par = true;
       continue;
     }
     
@@ -564,6 +578,10 @@ Rcpp::NumericVector qbkw(
                                     : gkw_log_qbeta_tiny(pp, g, d + 1.0, lower_tail, log_p);
     }
     res(i) = std::exp(gkw_log1mexp_pow(log_z, log_1mz, log_1mz / b, 1.0 / b) / a);
+  }
+  
+  if (bad_par) {
+    gkw_warning("qbkw: NAs produced");
   }
   
   return Rcpp::NumericVector(res.memptr(), res.memptr() + res.n_elem);
@@ -728,9 +746,9 @@ double llbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
   
-  if (n == 0 || arma::any(x <= 0.0) || arma::any(x >= 1.0)) {
+  if (n == 0 || x.has_nan() || arma::any(x <= 0.0) || arma::any(x >= 1.0)) {
     return R_PosInf;
   }
   
@@ -756,7 +774,7 @@ double llbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   double sum2 = 0.0;
   double sum3 = 0.0;
 
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     double log_x_alpha, log_v, log_v_beta, log_w;
     bkw_log_chain(lx(i), a, b, log_x_alpha, log_v, log_v_beta, log_w);
 
@@ -972,30 +990,25 @@ Rcpp::NumericMatrix hsbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
     return nanH;
   }
   
-  int n = x.n_elem;
+  const size_t n = x.n_elem;
+  const double nd = static_cast<double>(n);
 
   // Initialize Hessian matrix
   arma::mat H(4, 4, arma::fill::zeros);
 
-  // Trigamma terms from -n*log(B(gamma, delta+1))
-  double trigamma_gamma = R::trigamma(gamma);
-  double trigamma_delta_plus_1 = R::trigamma(delta + 1.0);
+  // Cancellation-free trigamma terms from -n*log(B(gamma, delta+1))
   double trigamma_sum = R::trigamma(gamma + delta + 1.0);
 
-  H(0, 0) = -n / (alpha * alpha);
-  H(1, 1) = -n / (beta * beta);
-  H(2, 2) = -n * (trigamma_gamma - trigamma_sum);
-  H(3, 3) = -n * (trigamma_delta_plus_1 - trigamma_sum);
-  H(2, 3) = n * trigamma_sum;
+  H(0, 0) = -nd / (alpha * alpha);
+  H(1, 1) = -nd / (beta * beta);
+  H(2, 2) = -nd * gkw_trigamma_diff(gamma, delta + 1.0);
+  H(3, 3) = -nd * gkw_trigamma_diff(delta + 1.0, gamma);
+  H(2, 3) = nd * trigamma_sum;
 
   double term_beta_delta = beta * (delta + 1.0) - 1.0;
   double term_gamma = gamma - 1.0;
 
-  // Same log-space blocks as the gradient. Note which mixed derivatives keep
-  // no vanishing factor and therefore must be accumulated for every parameter
-  // value: d2l/dalpha dgamma = sum Q, d2l/dbeta dgamma = sum R,
-  // d2l/dalpha ddelta = beta*sum P and d2l/dbeta ddelta = sum log(v).
-  for (int i = 0; i < n; i++) {
+  for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
 
     double log_x_alpha, log_v, log_v_beta, log_w;
@@ -1003,27 +1016,31 @@ Rcpp::NumericMatrix hsbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
 
     double log_v_beta_m1 = (beta - 1.0) * log_v;
 
-    // Same rewrite as the gradient: PS stands for -P*S and Q for -beta*P*S,
-    // each written as one exp() of a sum of logs so that neither factor has to
-    // be representable on its own. Built from S = exp(beta*log(v) - log(w))
-    // they were 0 * Inf = NaN once x^alpha underflowed, and the whole Hessian
-    // came back NaN through the is_finite() check below.
     double P  = -log_xi * std::exp(log_x_alpha - log_v);
     double PS =  log_xi * std::exp(log_x_alpha + log_v_beta_m1 - log_w);
     double Q  =  beta * PS;
     double R  = -bkw_mul_small_log(log_v, log_x_alpha, log_v_beta - log_w);
 
-    double dP_dalpha = P * (log_xi - P);
-    double dQ_dalpha = Q * (log_xi - P + beta * P - Q);
-    double dQ_dbeta  = PS * (1.0 + beta * (log_v - R));
-    double dR_dbeta  = R * (log_v - R);
+    if (term_beta_delta != 0.0) {
+      double dP_dalpha = P * (log_xi - P);
+      H(0, 0) += term_beta_delta * dP_dalpha;
+    }
+    if (term_gamma != 0.0) {
+      double phi1 = gkw_phi_1m_cu_over_1m1muc(log_x_alpha, beta, log_w);
+      double dQ_dalpha = (phi1 == 0.0) ? 0.0
+          : (beta * std::exp(log_x_alpha + 2.0 * std::log(-log_xi) +
+                             (beta - 2.0) * log_v - log_w) * phi1);
+      double dQ_dbeta = PS * gkw_one_plus_t_over_1mexp(log_v_beta);
+      double dR_dbeta = R * (log_v - R);
+      H(0, 0) += term_gamma * dQ_dalpha;
+      H(0, 1) += term_gamma * dQ_dbeta;
+      H(1, 1) += term_gamma * dR_dbeta;
+    }
 
-    H(0, 0) += term_beta_delta * dP_dalpha + term_gamma * dQ_dalpha;
-    H(0, 1) += (delta + 1.0) * P + term_gamma * dQ_dbeta;
+    H(0, 1) += (delta + 1.0) * P;
     H(0, 2) += Q;
     H(0, 3) += beta * P;
 
-    H(1, 1) += term_gamma * dR_dbeta;
     H(1, 2) += R;
     H(1, 3) += log_v;
   }
@@ -1033,7 +1050,7 @@ Rcpp::NumericMatrix hsbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
 
   // Final validity check
   if (!H.is_finite()) {
-    gkw_warning("Hessian calculation produced non-finite values");
+    gkw_warning("Hessian calculation produced non-finite values in hsbkw");
     return nanH;
   }
   

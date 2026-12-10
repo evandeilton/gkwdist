@@ -55,9 +55,9 @@ by setting \eqn{\alpha = 1}, \eqn{\beta = 1}, and \eqn{\lambda = 1}.
 It is therefore also equivalent to the McDonald (Mc)/Beta Power distribution
 (\code{\link{pmc}}) with \eqn{\lambda = 1}.
 
-The function likely calls R's underlying \code{pbeta} function but ensures
-consistent parameter recycling and handling within the C++ environment,
-matching the style of other functions in the related families.
+The C++ implementation calls R's Mathlib \code{pbeta} (with a continued
+fraction in the deep log-scale tail) while ensuring consistent parameter
+recycling and handling across all seven families in the package.
 }
 \examples{
 q <- c(0.2, 0.5, 0.8)

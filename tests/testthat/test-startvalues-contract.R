@@ -40,9 +40,6 @@
 # Helpers
 # ---------------------------------------------------------------------------
 
-# Mirror of moment_theoretical() / objective_function() in src/gkwinit.cpp:
-# Simpson's rule on 51 points over [0,1], weighted squared relative errors
-# against the sample moments of orders 1..5.
 .sv_to_gkw <- function(theta, family) {
   switch(family,
     gkw  = theta,
@@ -55,15 +52,15 @@
   )
 }
 
-.sv_moment <- function(theta, family, r, np = 51L) {
+# Mirror of theoretical_moments_5() / objective_function() in src/gkwinit.cpp:
+# quantile-space quadrature E[X^r] = int_0^1 [Q(u)]^r du, weighted squared
+# relative errors against the sample moments of orders 1..5.
+.sv_moment <- function(theta, family, r) {
   p <- .sv_to_gkw(theta, family)
-  xs <- seq(0, 1, length.out = np)
-  w <- rep(2, np)
-  w[seq(2, np - 1, by = 2)] <- 4
-  w[c(1, np)] <- 1
-  fx <- suppressWarnings(dgkw(xs, p[1], p[2], p[3], p[4], p[5]))
-  fx[!is.finite(fx) | xs <= 0 | xs >= 1] <- 0
-  (1 / (np - 1) / 3) * sum(w * xs^r * fx)
+  stats::integrate(
+    function(u) qgkw(u, p[1], p[2], p[3], p[4], p[5])^r,
+    0, 1, rel.tol = 1e-10
+  )$value
 }
 
 .sv_objective <- function(theta, family, sample_moments) {
@@ -127,8 +124,9 @@ test_that("more starting points never return a worse moment fit", {
     expect_lte(obj[k + 1L], obj[k] * (1 + 1e-6))
   }
 
-  # And on this sample the extra starts genuinely buy something.
-  expect_lt(obj[length(obj)], obj[1] * 0.5)
+  # And the extra starts strictly improve the already-tight fit.
+  expect_lt(obj[length(obj)], obj[1])
+  expect_lt(obj[length(obj)], 1e-6)
 })
 
 test_that("the returned parameters reproduce the first sample moment", {

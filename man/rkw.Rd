@@ -17,10 +17,10 @@ Default: 1.0.}
 Default: 1.0.}
 }
 \value{
-A vector of length \code{n} containing random deviates from the Kw
-distribution, with values in (0, 1). The length of the result is determined
-by \code{n} and the recycling rule applied to the parameters (\code{alpha},
-\code{beta}). An out-of-bound or missing parameter is an
+A vector of length \code{n} (or \code{length(n)} if \code{length(n) > 1})
+containing random deviates from the Kw distribution, with values in (0, 1).
+Parameter vectors (\code{alpha}, \code{beta}) are recycled or truncated to
+match the requested sample size. An out-of-bound or missing parameter is an
 error, not a return value: the wrapper stops with a message naming the
 parameter. An infinite parameter is not currently intercepted there and
 reaches the C++ layer, which treats it as invalid.

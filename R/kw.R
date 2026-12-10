@@ -121,7 +121,7 @@ dkw <- function(x, alpha = 1, beta = 1, log = FALSE) {
     as.logical(log),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, x)
+  .shape_like(out, x, alpha, beta)
 }
 
 
@@ -231,7 +231,7 @@ pkw <- function(q, alpha = 1, beta = 1, lower.tail = TRUE, log.p = FALSE) {
     as.logical(log.p),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, q)
+  .shape_like(out, q, alpha, beta)
 }
 
 
@@ -350,7 +350,7 @@ qkw <- function(p, alpha = 1, beta = 1, lower.tail = TRUE, log.p = FALSE) {
     as.logical(log.p),
     PACKAGE = "gkwdist"
   )
-  .shape_like(out, p)
+  .shape_like(out, p, alpha, beta)
 }
 
 
@@ -376,10 +376,10 @@ qkw <- function(p, alpha = 1, beta = 1, lower.tail = TRUE, log.p = FALSE) {
 #' @param beta Shape parameter \code{beta} > 0. Can be a scalar or a vector.
 #'   Default: 1.0.
 #'
-#' @return A vector of length \code{n} containing random deviates from the Kw
-#'   distribution, with values in (0, 1). The length of the result is determined
-#'   by \code{n} and the recycling rule applied to the parameters (\code{alpha},
-#'   \code{beta}). An out-of-bound or missing parameter is an
+#' @return A vector of length \code{n} (or \code{length(n)} if \code{length(n) > 1})
+#'   containing random deviates from the Kw distribution, with values in (0, 1).
+#'   Parameter vectors (\code{alpha}, \code{beta}) are recycled or truncated to
+#'   match the requested sample size. An out-of-bound or missing parameter is an
 #'   error, not a return value: the wrapper stops with a message naming the
 #'   parameter. An infinite parameter is not currently intercepted there and
 #'   reaches the C++ layer, which treats it as invalid.
@@ -428,7 +428,7 @@ qkw <- function(p, alpha = 1, beta = 1, lower.tail = TRUE, log.p = FALSE) {
 #' @export
 rkw <- function(n, alpha = 1, beta = 1) {
   # Input validation
-  if (length(n) > 1) n <- length(n)
+  if (length(n) > 1L || (length(n) == 0L && is.numeric(n))) n <- length(n)
   # n = 0 is legal and yields numeric(0), as stats::rbeta(0, 2, 3) does.
   # Negative and missing n stay errors, which is also what base R does.
   # A size that does not fit an integer is rejected before as.integer()
@@ -625,7 +625,6 @@ llkw <- function(par, data) {
 #' with some tractability advantages. *Statistical Methodology*, *6*(1), 70-81.
 #' \doi{10.1016/j.stamet.2008.04.001}
 #'
-#' (Note: Specific gradient formulas might be derived or sourced from additional references).
 #'
 #' @seealso
 #' \code{\link{grgkw}} (parent distribution gradient),
@@ -743,7 +742,6 @@ grkw <- function(par, data) {
 #' with some tractability advantages. *Statistical Methodology*, *6*(1), 70-81.
 #' \doi{10.1016/j.stamet.2008.04.001}
 #'
-#' (Note: Specific Hessian formulas might be derived or sourced from additional references).
 #'
 #' @seealso
 #' \code{\link{hsgkw}} (parent distribution Hessian),

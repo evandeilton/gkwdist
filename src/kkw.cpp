@@ -224,6 +224,7 @@ Rcpp::NumericVector dkkw(
   // Initialize result with appropriate default
   arma::vec out(N);
   out.fill(log_prob ? R_NegInf : 0.0);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; ++i) {
     // Extract recycled parameters
@@ -235,6 +236,7 @@ Rcpp::NumericVector dkkw(
     
     // Validate parameters
     if (!check_kkw_pars(a, b, dd, ll)) {
+      bad_par = true;
       continue;
     }
     
@@ -301,6 +303,10 @@ Rcpp::NumericVector dkkw(
     out(i) = log_prob ? log_pdf : safe_exp(log_pdf);
   }
   
+  if (bad_par) {
+    gkw_warning("dkkw: invalid parameters");
+  }
+  
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
 }
 
@@ -359,6 +365,7 @@ Rcpp::NumericVector pkkw(
                       d_vec.n_elem, l_vec.n_elem});
   
   arma::vec out(N);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; ++i) {
     // Extract recycled parameters
@@ -371,6 +378,7 @@ Rcpp::NumericVector pkkw(
     // Validate parameters
     if (!check_kkw_pars(a, b, dd, ll)) {
       out(i) = NA_REAL;
+      bad_par = true;
       continue;
     }
     
@@ -421,6 +429,10 @@ Rcpp::NumericVector pkkw(
     // 1 - p or log(p) from a value that has already lost its digits.
     double lg = lower_tail ? log_cdf : log_surv;
     out(i) = log_p ? lg : std::exp(lg);
+  }
+  
+  if (bad_par) {
+    gkw_warning("pkkw: NAs produced");
   }
   
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
@@ -481,6 +493,7 @@ Rcpp::NumericVector qkkw(
                       d_vec.n_elem, l_vec.n_elem});
   
   arma::vec out(N);
+  bool bad_par = false;
   
   for (size_t i = 0; i < N; ++i) {
     // Extract recycled parameters
@@ -493,6 +506,7 @@ Rcpp::NumericVector qkkw(
     // Validate parameters
     if (!check_kkw_pars(a, b, dd, ll)) {
       out(i) = NA_REAL;
+      bad_par = true;
       continue;
     }
     
@@ -540,6 +554,10 @@ Rcpp::NumericVector qkkw(
     double log_y    = log_yl / ll;
     double log_1my  = gkw_log1mexp_pow(log_1myl, log_yl, log_y, 1.0 / ll);
     out(i) = std::exp(gkw_log_inv_link_s(log_y, log_1my, b) / a);
+  }
+
+  if (bad_par) {
+    gkw_warning("qkkw: NAs produced");
   }
 
   return Rcpp::NumericVector(out.memptr(), out.memptr() + out.n_elem);
@@ -636,12 +654,13 @@ Rcpp::NumericVector rkkw(
     //
     // The inversion goes through the same bridged links as qkkw(); with
     // lambda = 0.01 the bare form drew 86 exact zeros per 1e5.
-    const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
-    double log_1mV = std::log1p(-V);
-    double log_V = (log_1mV < -DBL_MIN_NORMAL) ? R_NegInf : std::log(V);
-    double log_y = gkw_log1mexp_pow(log_V, log_1mV, log_1mV / (dd + 1.0),
-                                    1.0 / (dd + 1.0)) / ll;
-    out(i) = std::exp(gkw_log_inv_link(log_y, b) / a);
+    double log_1mV  = std::log1p(-V);
+    double log_V    = std::log(V);
+    double log_1myl = log_1mV / (dd + 1.0);
+    double log_yl   = gkw_log1mexp_pow(log_V, log_1mV, log_1myl, 1.0 / (dd + 1.0));
+    double log_y    = log_yl / ll;
+    double log_1my  = gkw_log1mexp_pow(log_1myl, log_yl, log_y, 1.0 / ll);
+    out(i) = std::exp(gkw_log_inv_link_s(log_y, log_1my, b) / a);
   }
 
   if (bad_par) {
@@ -699,7 +718,7 @@ double llkkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   
   // Convert and validate data
   arma::vec x = Rcpp::as<arma::vec>(data);
-  if (x.n_elem < 1 || arma::any(x <= 0.0) || arma::any(x >= 1.0)) return R_PosInf;
+  if (x.n_elem < 1 || x.has_nan() || arma::any(x <= 0.0) || arma::any(x >= 1.0)) return R_PosInf;
   
   int n = x.n_elem;
 
@@ -857,9 +876,17 @@ Rcpp::NumericVector grkkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
                                           log_v_beta + log_w_lambda_m1 - log_z);
     double W = -kkw_mul_small_log(log_w, log_v_beta, log_w_lambda - log_z);
 
-    d_alpha  += (beta - 1.0) * P + (lambda - 1.0) * Q + delta * U;
-    d_beta   += (lambda - 1.0) * R + delta * V;
-    d_lambda += log_w + delta * W;
+    if (beta != 1.0)   d_alpha += (beta - 1.0) * P;
+    if (lambda != 1.0) {
+      d_alpha += (lambda - 1.0) * Q;
+      d_beta  += (lambda - 1.0) * R;
+    }
+    d_lambda += log_w;
+    if (delta != 0.0) {
+      d_alpha  += delta * U;
+      d_beta   += delta * V;
+      d_lambda += delta * W;
+    }
   }
 
   // Final validity check
@@ -1003,33 +1030,68 @@ Rcpp::NumericMatrix hskkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
     double V   = -lambda * TR;
     double W   = -kkw_mul_small_log(log_w, log_v_beta, log_w_lambda - log_z);
 
-    double dP_dalpha = P * (log_xi - P);
-    double dQ_dalpha = Q * (log_xi - P + beta * P - Q);
-    double dQ_dbeta  = PS * (1.0 + beta * (log_v - R));
-    double dR_dbeta  = R * (log_v - R);
+    double phi1 = gkw_phi_1m_cu_over_1m1muc(log_x_alpha, beta, log_w);
+    double A1   = gkw_one_plus_t_over_1mexp(log_v_beta);
 
-    double dU_dalpha = -lambda * TQ * (lambda * Q - U + log_xi - P + beta * P - Q);
-    double dU_dbeta  = -lambda * (TQ * (lambda * R - V) +
-                                  TPS * (1.0 + beta * (log_v - R)));
-    double dU_dlambda = -TQ * (1.0 + lambda * (log_w - W));
-    double dV_dbeta  = -lambda * TR * (lambda * R - V + log_v - R);
-    double dV_dlambda = -TR * (1.0 + lambda * (log_w - W));
-    double dW_dlambda = W * (log_w - W);
+    if (beta != 1.0) {
+      double dP_dalpha = P * (log_xi - P);
+      H(0, 0) += (beta - 1.0) * dP_dalpha;
+    }
+    if (lambda != 1.0) {
+      double dQ_dalpha = (phi1 == 0.0) ? 0.0
+          : (beta * std::exp(log_x_alpha + 2.0 * std::log(-log_xi) +
+                             (beta - 2.0) * log_v - log_w) * phi1);
+      double dQ_dbeta = PS * A1;
+      double dR_dbeta = R * (log_v - R);
+      H(0, 0) += (lambda - 1.0) * dQ_dalpha;
+      H(0, 1) += (lambda - 1.0) * dQ_dbeta;
+      H(1, 1) += (lambda - 1.0) * dR_dbeta;
+    }
+    if (delta != 0.0) {
+      double phi2 = gkw_phi_1m_cu_over_1m1muc(log_v_beta, lambda, log_z);
+      double A2   = gkw_one_plus_t_over_1mexp(log_w_lambda);
 
-    // alpha row
-    H(0, 0) += (beta - 1.0) * dP_dalpha + (lambda - 1.0) * dQ_dalpha + delta * dU_dalpha;
-    H(0, 1) += P + (lambda - 1.0) * dQ_dbeta + delta * dU_dbeta;
+      // dU/dalpha = -lambda * TQ * (log_xi / v) * [1 - (beta*x^alpha / w) * Phi(v^beta, lambda)]
+      double u_a_bracket = (log_v_beta < LOG1MEXP_CROSSOVER)
+          ? (1.0 - std::exp(std::log(beta) + log_x_alpha - log_w) * phi2)
+          : (phi1 + std::exp(std::log(beta) + log_x_alpha - log_w +
+                             std::log(lambda) + log_v_beta - log_z));
+      double dU_dalpha = -lambda * beta *
+          std::exp(log_x_alpha + 2.0 * std::log(-log_xi) +
+                   (beta - 2.0) * log_v + log_w_lambda_m1 - log_z) *
+          u_a_bracket;
+
+      // dU/dbeta = -lambda * TPS * [1 + (log_v_beta / w) * Phi(v^beta, lambda)]
+      double dU_dbeta = (log_v_beta < LOG1MEXP_CROSSOVER)
+          ? (-lambda * TPS * (1.0 + (log_v_beta * std::exp(-log_w)) * phi2))
+          : (-lambda * (TQ * (lambda * R - V) + TPS * A1));
+
+      double dU_dlambda = -TQ * A2;
+
+      // dV/dbeta = lambda * exp(2*log(-log_v) + log_v_beta + (lambda - 2)*log_w - log_z) * Phi(v^beta, lambda)
+      double dV_dbeta = (phi2 == 0.0) ? 0.0
+          : (lambda * std::exp(2.0 * gkw_log_neg_log1mexp(log_x_alpha, log_v) +
+                               log_v_beta + (lambda - 2.0) * log_w - log_z) *
+             phi2);
+
+      double dV_dlambda = -TR * A2;
+      double dW_dlambda = W * (log_w - W);
+
+      H(0, 0) += delta * dU_dalpha;
+      H(0, 1) += delta * dU_dbeta;
+      H(0, 3) += delta * dU_dlambda;
+      H(1, 1) += delta * dV_dbeta;
+      H(1, 3) += delta * dV_dlambda;
+      H(3, 3) += delta * dW_dlambda;
+    }
+
+    // Mixed derivatives that carry no vanishing factor
+    H(0, 1) += P;
     H(0, 2) += U;
-    H(0, 3) += Q + delta * dU_dlambda;
-
-    // beta row
-    H(1, 1) += (lambda - 1.0) * dR_dbeta + delta * dV_dbeta;
+    H(0, 3) += Q;
     H(1, 2) += V;
-    H(1, 3) += R + delta * dV_dlambda;
-
-    // delta and lambda rows
+    H(1, 3) += R;
     H(2, 3) += W;
-    H(3, 3) += delta * dW_dlambda;
   }
 
   // Only the upper triangle is accumulated above; mirror it
