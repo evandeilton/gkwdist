@@ -32,261 +32,125 @@ struct gkw_uniform {
   }
 };
 
+// 32-point Gauss-Legendre nodes and weights mapped to (0, 1).
+// Used to compute raw moments E[X^r] = int_0^1 [Q(u)]^r du for the four
+// non-closed-form families (EKw, BKw, KKw, GKw). Quantile-space quadrature
+// has a bounded, monotone integrand on [0, 1], eliminating density endpoint
+// singularities and narrow spikes near 0 or 1.
+static const double GL32_U[32] = {
+  1.36806907525921506e-03, 7.19424422736580915e-03, 1.76188722062468051e-02, 3.25469620311301666e-02,
+  5.18394221169739544e-02, 7.53161931337150148e-02, 1.02758102016028807e-01, 1.33908940629855144e-01,
+  1.68477866534892384e-01, 2.06142121379618848e-01, 2.46550045533885320e-01, 2.89324361934682361e-01,
+  3.34065698858936166e-01, 3.80356318873931454e-01, 4.27764019208601742e-01, 4.75846167156130817e-01,
+  5.24153832843869183e-01, 5.72235980791398258e-01, 6.19643681126068491e-01, 6.65934301141063889e-01,
+  7.10675638065317639e-01, 7.53449954466114624e-01, 7.93857878620381152e-01, 8.31522133465107616e-01,
+  8.66091059370144856e-01, 8.97241897983971137e-01, 9.24683806866285041e-01, 9.48160577883025990e-01,
+  9.67453037968869833e-01, 9.82381127793753195e-01, 9.92805755772634191e-01, 9.98631930924740785e-01
+};
+
+static const double GL32_W[32] = {
+  3.50930500473525288e-03, 8.13719736545287162e-03, 1.26960326546310120e-02, 1.71369314565108823e-02,
+  2.14179490111134178e-02, 2.54990296311880457e-02, 2.93420467392677825e-02, 3.29111113881808415e-02,
+  3.61728970544241690e-02, 3.90969478935351139e-02, 4.16559621134733535e-02, 4.38260465022018916e-02,
+  4.55869393478818899e-02, 4.69221995404022554e-02, 4.78193600396373542e-02, 4.82700442573638297e-02,
+  4.82700442573638297e-02, 4.78193600396373542e-02, 4.69221995404022554e-02, 4.55869393478818899e-02,
+  4.38260465022018916e-02, 4.16559621134733535e-02, 3.90969478935351139e-02, 3.61728970544241690e-02,
+  3.29111113881808415e-02, 2.93420467392677825e-02, 2.54990296311880457e-02, 2.14179490111134178e-02,
+  1.71369314565108823e-02, 1.26960326546310120e-02, 8.13719736545287162e-03, 3.50930500473525288e-03
+};
+
 /**
- * Computes the probability density function (PDF) of the Generalized Kumaraswamy distribution
- * in a numerically stable way using logarithmic calculations.
+ * Compute theoretical raw moments E[X^1], ..., E[X^5] for a given family.
  *
- * @param x Value at which to evaluate the PDF (must be in (0,1))
- * @param theta Parameter vector [alpha, beta, gamma, delta, lambda]
- * @return The PDF value at x
+ * Uses exact closed-form Beta/Pochhammer expressions for Beta, Mc and Kw,
+ * and 32-point Gauss-Legendre quadrature in quantile space for EKw, BKw,
+ * KKw and GKw (evaluating Q(u) once per node for all five moments).
  */
-double gkw_pdf(double x, const arma::vec &theta) {
-  if(x <= 0.0 || x >= 1.0) return 0.0;
+bool theoretical_moments_5(const arma::vec &theta,
+                           const std::string &family,
+                           double out[5]) {
+  for (int r = 0; r < 5; ++r) out[r] = 0.0;
 
-  const double alpha  = theta(0);
-  const double beta   = theta(1);
-  const double gamma_ = theta(2);
-  const double delta  = theta(3);
-  const double lambda = theta(4);
-
-  if(alpha <= 0.0 || beta <= 0.0 || gamma_ <= 0.0 || delta < 0.0 || lambda <= 0.0) return 0.0;
-
-  try {
-    const double log_x = std::log(x);
-    const double alpha_log_x = alpha * log_x;
-
-    if (!std::isfinite(alpha_log_x)) return 0.0;
-
-    const double x_alpha = std::exp(alpha_log_x);
-    const double one_minus_x_alpha = 1.0 - x_alpha;
-
-    if (one_minus_x_alpha <= 0.0 || one_minus_x_alpha >= 1.0) return 0.0;
-
-    double log_pdf = std::log(lambda) + std::log(alpha) + std::log(beta) + (alpha - 1.0) * log_x;
-    log_pdf += (beta - 1.0) * std::log(one_minus_x_alpha);
-
-    const double beta_log_one_minus_x_alpha = beta * std::log(one_minus_x_alpha);
-    if (!std::isfinite(beta_log_one_minus_x_alpha)) return 0.0;
-
-    const double one_minus_x_alpha_beta = std::exp(beta_log_one_minus_x_alpha);
-    const double inner = 1.0 - one_minus_x_alpha_beta;
-
-    if (inner <= 0.0 || inner >= 1.0) return 0.0;
-
-    log_pdf += (gamma_ * lambda - 1.0) * std::log(inner);
-
-    const double lambda_log_inner = lambda * std::log(inner);
-    if (!std::isfinite(lambda_log_inner)) return 0.0;
-
-    const double inner_lambda = std::exp(lambda_log_inner);
-    const double term3 = 1.0 - inner_lambda;
-
-    if (term3 <= 0.0 || term3 >= 1.0) return 0.0;
-
-    log_pdf += delta * std::log(term3);
-
-    const double log_beta_val = std::lgamma(gamma_) + std::lgamma(delta + 1.0) - std::lgamma(gamma_ + delta + 1.0);
-    if (!std::isfinite(log_beta_val)) return 0.0;
-
-    log_pdf -= log_beta_val;
-
-    if (!std::isfinite(log_pdf)) return 0.0;
-
-    const double pdf = std::exp(log_pdf);
-    return std::isfinite(pdf) ? pdf : 0.0;
-  } catch (...) {
-    return 0.0;
+  if (family == "beta") {
+    const double g = theta(0);
+    const double d = theta(1);
+    double acc = 1.0;
+    for (int r = 1; r <= 5; ++r) {
+      acc *= (g + (r - 1.0)) / (g + d + r);
+      out[r - 1] = acc;
+    }
+    return true;
   }
-}
 
-/**
- * Computes the PDF of the Beta-Kumaraswamy (BKw) distribution
- */
-double bkw_pdf(double x, const arma::vec &theta) {
-  if(x <= 0.0 || x >= 1.0) return 0.0;
-
-  arma::vec full_theta(5);
-  full_theta(0) = theta(0);
-  full_theta(1) = theta(1);
-  full_theta(2) = theta(2);
-  full_theta(3) = theta(3);
-  full_theta(4) = 1.0;
-
-  return gkw_pdf(x, full_theta);
-}
-
-/**
- * Computes the PDF of the Kumaraswamy-Kumaraswamy (KKw) distribution
- */
-double kkw_pdf(double x, const arma::vec &theta) {
-  if(x <= 0.0 || x >= 1.0) return 0.0;
-
-  arma::vec full_theta(5);
-  full_theta(0) = theta(0);
-  full_theta(1) = theta(1);
-  full_theta(2) = 1.0;
-  full_theta(3) = theta(2);
-  full_theta(4) = theta(3);
-
-  return gkw_pdf(x, full_theta);
-}
-
-/**
- * Computes the PDF of the Exponentiated Kumaraswamy (EKw) distribution
- */
-double ekw_pdf(double x, const arma::vec &theta) {
-  if(x <= 0.0 || x >= 1.0) return 0.0;
-
-  arma::vec full_theta(5);
-  full_theta(0) = theta(0);
-  full_theta(1) = theta(1);
-  full_theta(2) = 1.0;
-  full_theta(3) = 0.0;  // EKw = GKw(a,b,1,0,l)
-  full_theta(4) = theta(2);
-
-  return gkw_pdf(x, full_theta);
-}
-
-/**
- * Computes the PDF of the McDonald (MC) distribution
- */
-double mc_pdf(double x, const arma::vec &theta) {
-  if(x <= 0.0 || x >= 1.0) return 0.0;
-
-  arma::vec full_theta(5);
-  full_theta(0) = 1.0;
-  full_theta(1) = 1.0;
-  full_theta(2) = theta(0);
-  full_theta(3) = theta(1);
-  full_theta(4) = theta(2);
-
-  return gkw_pdf(x, full_theta);
-}
-
-/**
- * Computes the PDF of the Kumaraswamy (Kw) distribution
- */
-double kw_pdf(double x, const arma::vec &theta) {
-  if(x <= 0.0 || x >= 1.0) return 0.0;
-
-  arma::vec full_theta(5);
-  full_theta(0) = theta(0);
-  full_theta(1) = theta(1);
-  full_theta(2) = 1.0;
-  full_theta(3) = 0.0;  // Kw = GKw(a,b,1,0,1)
-  full_theta(4) = 1.0;
-
-  return gkw_pdf(x, full_theta);
-}
-
-/**
- * Computes the PDF of the Beta distribution
- */
-double beta_pdf(double x, const arma::vec &theta) {
-  if(x <= 0.0 || x >= 1.0) return 0.0;
-
-  arma::vec full_theta(5);
-  full_theta(0) = 1.0;
-  full_theta(1) = 1.0;
-  full_theta(2) = theta(0);
-  full_theta(3) = theta(1);
-  full_theta(4) = 1.0;
-
-  return gkw_pdf(x, full_theta);
-}
-
-/**
- * Generic PDF dispatcher based on family
- */
-double family_pdf(double x, const arma::vec &theta, const std::string &family) {
-  if (family == "gkw") {
-    return gkw_pdf(x, theta);
-  } else if (family == "bkw") {
-    return bkw_pdf(x, theta);
-  } else if (family == "kkw") {
-    return kkw_pdf(x, theta);
-  } else if (family == "ekw") {
-    return ekw_pdf(x, theta);
-  } else if (family == "mc") {
-    return mc_pdf(x, theta);
-  } else if (family == "kw") {
-    return kw_pdf(x, theta);
-  } else if (family == "beta") {
-    return beta_pdf(x, theta);
+  if (family == "mc") {
+    const double g = theta(0);
+    const double d = theta(1);
+    const double l = theta(2);
+    const double lB0 = R::lbeta(g, d + 1.0);
+    for (int r = 1; r <= 5; ++r) {
+      out[r - 1] = std::exp(R::lbeta(g + r / l, d + 1.0) - lB0);
+    }
+    return true;
   }
-  return 0.0;
-}
 
-/**
- * Calculate theoretical moment using Simpson's rule with adaptive refinement
- */
-double moment_theoretical(int r, const arma::vec &theta, const std::string &family) {
-  try {
-    const int initial_points = 51;
-    const double a = 0.0, b = 1.0;
-    const double h = (b - a) / (initial_points - 1);
+  if (family == "kw") {
+    const double a = theta(0);
+    const double b = theta(1);
+    const double lb = std::log(b);
+    for (int r = 1; r <= 5; ++r) {
+      out[r - 1] = std::exp(lb + R::lbeta(1.0 + r / a, b));
+    }
+    return true;
+  }
 
-    double sum = 0.0;
+  // Non-closed-form families: 32-point Gauss-Legendre on int_0^1 [Q(u)]^r du
+  for (int k = 0; k < 32; ++k) {
+    const double u = GL32_U[k];
+    const double wt = GL32_W[k];
+    const double log_u = std::log(u);
+    const double log_1mu = std::log1p(-u);
+    double q = 0.0;
 
-    for (int i = 0; i < initial_points; i++) {
-      const double x = a + i * h;
-      double weight = 0.0;
-
-      if (i == 0 || i == initial_points - 1)
-        weight = 1.0;
-      else if (i % 2 == 1)
-        weight = 4.0;
-      else
-        weight = 2.0;
-
-      const double xr = std::pow(x, r);
-      const double fx = xr * family_pdf(x, theta, family);
-
-      sum += weight * fx;
+    if (family == "ekw") {
+      const double a = theta(0), b = theta(1), l = theta(2);
+      const double log_w = log_u / l;
+      const double log_1mw = gkw_log1mexp_pow(log_1mu, log_u, log_w, 1.0 / l);
+      q = std::exp(gkw_log_inv_link_s(log_w, log_1mw, b) / a);
+    } else if (family == "kkw") {
+      const double a = theta(0), b = theta(1), d = theta(2), l = theta(3);
+      const double log_1myl = log_1mu / (d + 1.0);
+      const double log_yl = gkw_log1mexp_pow(log_u, log_1mu, log_1myl, 1.0 / (d + 1.0));
+      const double log_y = log_yl / l;
+      const double log_1my = gkw_log1mexp_pow(log_1myl, log_yl, log_y, 1.0 / l);
+      q = std::exp(gkw_log_inv_link_s(log_y, log_1my, b) / a);
+    } else if (family == "bkw") {
+      const double a = theta(0), b = theta(1), g = theta(2), d = theta(3);
+      double log_z, log_1mz;
+      gkw_log_qbeta(u, g, d + 1.0, true, false, log_z, log_1mz);
+      q = std::exp(gkw_log1mexp_pow(log_z, log_1mz, log_1mz / b, 1.0 / b) / a);
+    } else if (family == "gkw") {
+      const double a = theta(0), b = theta(1), g = theta(2), d = theta(3), l = theta(4);
+      double log_v, log_1mv;
+      gkw_log_qbeta(u, g, d + 1.0, true, false, log_v, log_1mv);
+      const double log_w = log_v / l;
+      const double log_1mw = gkw_log1mexp_pow(log_1mv, log_v, log_w, 1.0 / l);
+      q = std::exp(gkw_log_inv_link_s(log_w, log_1mw, b) / a);
+    } else {
+      return false;
     }
 
-    double result = (h/3.0) * sum;
-
-    if (!std::isfinite(result) || std::abs(result) < 1e-10) {
-      const int refined_points = 201;
-      const double h_refined = (b - a) / (refined_points - 1);
-
-      double sum_refined = 0.0;
-      std::vector<double> x_values(refined_points);
-      std::vector<double> fx_values(refined_points);
-
-      for (int i = 0; i < refined_points; i++) {
-        x_values[i] = a + i * h_refined;
-      }
-
-      for (int i = 0; i < refined_points; i++) {
-        const double x = x_values[i];
-        const double xr = std::pow(x, r);
-        fx_values[i] = xr * family_pdf(x, theta, family);
-      }
-
-      for (int i = 0; i < refined_points - 1; i++) {
-        sum_refined += 0.5 * (fx_values[i] + fx_values[i+1]) * (x_values[i+1] - x_values[i]);
-      }
-
-      result = sum_refined;
+    if (!std::isfinite(q)) return false;
+    double qr = q;
+    for (int r = 0; r < 5; ++r) {
+      out[r] += wt * qr;
+      qr *= q;
     }
-
-    if (!std::isfinite(result) || std::abs(result) < 1e-14) {
-      double alpha = 1.0, beta = 1.0;
-
-      if (family == "gkw" || family == "bkw" || family == "kkw" || family == "ekw" || family == "kw") {
-        alpha = theta(0);
-        beta = theta(1);
-      }
-
-      result = beta / ((r/alpha) + beta);
-    }
-
-    return result;
-  } catch (...) {
-    return 0.5;
   }
+
+  for (int r = 0; r < 5; ++r) {
+    if (!std::isfinite(out[r])) return false;
+  }
+  return true;
 }
 
 /**
@@ -299,31 +163,30 @@ double objective_function(const arma::vec &theta,
     return std::numeric_limits<double>::max();
   }
 
-  double error = 0.0;
-  bool has_valid_result = false;
-
-  const arma::vec weights = {1.0, 0.8, 0.6, 0.4, 0.2};
-
-  for (int r = 1; r <= 5; r++) {
-    const double theor = moment_theoretical(r, theta, family);
-
-    if (!std::isfinite(theor)) {
-      continue;
-    }
-
-    const double sample_moment = sample_moments(r-1);
-
-    if (std::abs(sample_moment) < 1e-10) {
-      error += weights(r-1) * std::pow(theor, 2);
-    } else {
-      const double rel_err = (theor - sample_moment) / sample_moment;
-      error += weights(r-1) * std::pow(rel_err, 2);
-    }
-
-    has_valid_result = true;
+  double theor_moments[5];
+  if (!theoretical_moments_5(theta, family, theor_moments)) {
+    return std::numeric_limits<double>::max();
   }
 
-  if (!has_valid_result || !std::isfinite(error)) {
+  double error = 0.0;
+  const double weights[5] = {1.0, 0.8, 0.6, 0.4, 0.2};
+
+  for (int r = 0; r < 5; ++r) {
+    const double theor = theor_moments[r];
+    if (!std::isfinite(theor)) {
+      return std::numeric_limits<double>::max();
+    }
+
+    const double sample_moment = sample_moments(r);
+    if (std::abs(sample_moment) < 1e-10) {
+      error += weights[r] * theor * theor;
+    } else {
+      const double rel_err = (theor - sample_moment) / sample_moment;
+      error += weights[r] * rel_err * rel_err;
+    }
+  }
+
+  if (!std::isfinite(error)) {
     return std::numeric_limits<double>::max();
   }
 
@@ -528,8 +391,11 @@ std::vector<arma::vec> generate_initial_points(const arma::vec &sample_moments,
   if (m1 <= 0.01) m1 = 0.01;
   if (m1 >= 0.99) m1 = 0.99;
 
-  double alpha_init = std::max(0.1, m1 * (1.0 - m1) / var - m1);
-  double beta_init = std::max(0.1, alpha_init * m1 / (1.0 - m1));
+  // Method-of-moments initial shape approximation: k = m1*(1 - m1)/var - 1,
+  // alpha_init = m1 * k, beta_init = (1 - m1) * k.
+  double k_mom = m1 * (1.0 - m1) / var - 1.0;
+  double alpha_init = m1 * k_mom;
+  double beta_init = (1.0 - m1) * k_mom;
   alpha_init = std::min(20.0, std::max(0.1, alpha_init));
   beta_init = std::min(20.0, std::max(0.1, beta_init));
 
@@ -726,125 +592,9 @@ arma::vec constrain_parameters(const arma::vec &theta, const std::string &family
   return constrained;
 }
 
-//' @title Estimate Distribution Parameters Using Method of Moments
-//'
-//' @description
-//' Estimates parameters for various distribution families from the Generalized Kumaraswamy
-//' family using the method of moments. The implementation is optimized for numerical
-//' stability and computational efficiency through Nelder-Mead optimization and adaptive
-//' numerical integration.
-//'
-//' @param x Numeric vector of observations. All values must be in the open interval (0,1).
-//'   Values outside it -- including exact 0 and exact 1 -- are truncated to the interval
-//'   so that a single boundary observation does not abort a fit, and a warning naming the
-//'   number of truncated observations and their observed range is issued. Truncation
-//'   shifts every sample moment and therefore every estimate returned, so treat the
-//'   warning as a signal to check the scale of the data rather than as noise: values such
-//'   as 5 or -3 usually mean a percentage or 0-100 scale that has to be rescaled first.
-//'   \code{NA} and non-finite values are dropped without a warning.
-//' @param family Character string specifying the distribution family. Valid options are:
-//'   \code{"gkw"} (Generalized Kumaraswamy - 5 parameters),
-//'   \code{"bkw"} (Beta-Kumaraswamy - 4 parameters),
-//'   \code{"kkw"} (Kumaraswamy-Kumaraswamy - 4 parameters),
-//'   \code{"ekw"} (Exponentiated Kumaraswamy - 3 parameters),
-//'   \code{"mc"} (McDonald - 3 parameters),
-//'   \code{"kw"} (Kumaraswamy - 2 parameters),
-//'   \code{"beta"} (Beta - 2 parameters).
-//'   The string is case-insensitive. Default is \code{"gkw"}.
-//' @param n_starts Integer specifying the number of different initial parameter values
-//'   to try during optimization. Every starting point is optimized and the candidate with
-//'   the smallest objective is returned, so more starting points can only improve the fit,
-//'   at a cost that grows linearly in \code{n_starts}. Default is 5. Four fixed,
-//'   family-specific starting points are always used, so values below 4 behave as 4.
-//'
-//' @return Named numeric vector containing the estimated parameters for the specified
-//'   distribution family. Parameter names correspond to the distribution specification.
-//'   If estimation fails, returns a vector of NA values with appropriate parameter names.
-//'
-//' @details
-//' The function uses the method of moments to estimate distribution parameters by minimizing
-//' the weighted sum of squared relative errors between theoretical and sample moments
-//' (orders 1 through 5). The optimization employs the Nelder-Mead simplex algorithm,
-//' which is derivative-free and particularly robust for this problem.
-//'
-//' Key implementation features: logarithmic calculations for numerical stability,
-//' adaptive numerical integration using Simpson's rule with fallback to trapezoidal rule,
-//' multiple starting points to avoid local minima, decreasing weights for
-//' higher-order moments (1.0, 0.8, 0.6, 0.4, 0.2), and automatic parameter constraint
-//' enforcement.
-//'
-//' Multiple starts: the grid of starting points is built from four fixed, family-specific
-//' points -- one of them derived from the sample moments -- plus \code{n_starts - 4}
-//' further points drawn over the family's parameter box. Nelder-Mead is run from every
-//' point in the grid, each result is clipped to the parameter box, and the clipped
-//' candidate with the smallest objective is returned. Because the candidate set grows
-//' with \code{n_starts}, the returned objective is non-increasing in \code{n_starts}.
-//'
-//' Determinism: the extra starting points are drawn from a generator with a fixed
-//' internal seed, deliberately not from R's random number stream. The function is
-//' therefore deterministic -- two calls with the same \code{x}, \code{family} and
-//' \code{n_starts} return the same vector, so a fit seeded by these values is
-//' reproducible without any further precaution. Two consequences are worth stating
-//' explicitly: \code{\link[base]{set.seed}} has no effect on \code{gkwgetstartvalues},
-//' and the function neither reads nor advances \code{.Random.seed}, so it cannot
-//' perturb simulations running alongside it. To widen the search, raise
-//' \code{n_starts} rather than looking for a seed argument.
-//'
-//' Parameter Constraints:
-//' All parameters are constrained to positive values. Additionally, family-specific
-//' constraints are enforced: alpha and beta in (0.1, 50.0), gamma in (0.1, 10.0) for
-//' GKw-related families or (0.1, 50.0) for Beta, delta in (0.01, 10.0), and lambda in
-//' (0.1, 20.0).
-//'
-//' The function will issue warnings for empty input vectors, observations outside the
-//' open interval (0,1) (truncated to it), sample sizes less than 10 (unreliable
-//' estimation), or failure to find valid parameter estimates (returns defaults).
-//'
-//' @examples
-//' \donttest{
-//' # Generate sample data from a Beta distribution. set.seed() here makes the
-//' # SAMPLE reproducible; gkwgetstartvalues() itself is deterministic and is
-//' # unaffected by the seed (see the Determinism note in Details).
-//' set.seed(123)
-//' x <- rbeta(100, shape1 = 2, shape2 = 3)
-//'
-//' # Estimate Beta parameters
-//' params_beta <- gkwgetstartvalues(x, family = "beta")
-//' print(params_beta)
-//'
-//' # Estimate Kumaraswamy parameters
-//' params_kw <- gkwgetstartvalues(x, family = "kw")
-//' print(params_kw)
-//'
-//' # Estimate GKw parameters with more starting points
-//' params_gkw <- gkwgetstartvalues(x, family = "gkw", n_starts = 10)
-//' print(params_gkw)
-//'
-//' # Deterministic: the seed in force does not change the answer, and the
-//' # function does not consume draws from R's stream.
-//' set.seed(1)
-//' identical(gkwgetstartvalues(x, family = "kw"), params_kw)
-//' set.seed(9999)
-//' identical(gkwgetstartvalues(x, family = "kw"), params_kw)
-//'
-//' before <- .Random.seed
-//' invisible(gkwgetstartvalues(x, family = "kw"))
-//' identical(before, .Random.seed)
-//' }
-//'
-//' @references
-//' Jones, M. C. (2009). Kumaraswamy's distribution: A beta-type distribution
-//' with some tractability advantages. *Statistical Methodology*, *6*(1), 70-81.
-//' \doi{10.1016/j.stamet.2008.04.001}
-//'
-//' @seealso
-//' \code{\link{llgkw}}, \code{\link{llbkw}}, \code{\link{llkkw}},
-//' \code{\link{llekw}}, \code{\link{llmc}}, \code{\link{llkw}},
-//' \code{\link{llbeta}} (the objectives these values are meant to seed),
-//' \code{\link[stats]{optim}}
-//'
-//' @export
-// [[Rcpp::export]]
+// Exported without RNGScope: gkwgetstartvalues() uses a fixed-seed std::mt19937
+// and must neither read nor create R's .Random.seed.
+// [[Rcpp::export(.gkwgetstartvalues_cpp, rng = false)]]
 Rcpp::NumericVector gkwgetstartvalues(const Rcpp::NumericVector &x,
                                      std::string family = "gkw",
                                      int n_starts = 5) {
@@ -935,6 +685,7 @@ Rcpp::NumericVector gkwgetstartvalues(const Rcpp::NumericVector &x,
    const double kSentinel = std::numeric_limits<double>::max();
 
    for (size_t i = 0; i < initial_points.size(); i++) {
+     Rcpp::checkUserInterrupt();
      try {
        // Skip only points the objective cannot score at all; a merely poor
        // start is exactly the case multi-start exists to rescue.
@@ -996,6 +747,9 @@ Rcpp::NumericVector gkwgetstartvalues(const Rcpp::NumericVector &x,
    // a tryCatch(warning = ) handler) unwinds as this exception. It has to reach
    // the generated wrapper, which resumes R's longjmp; catch (...) below would
    // swallow it and raise a second, unrelated warning in its place.
+   throw;
+ } catch (Rcpp::internal::InterruptedException &) {
+   // Preserve user interrupts raised by Rcpp::checkUserInterrupt().
    throw;
  } catch (std::exception &e) {
    gkw_warning("Exception in parameter estimation: %s", e.what());

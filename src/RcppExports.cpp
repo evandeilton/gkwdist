@@ -509,7 +509,6 @@ Rcpp::NumericVector gkwgetstartvalues(const Rcpp::NumericVector& x, std::string 
 RcppExport SEXP _gkwdist_gkwgetstartvalues(SEXP xSEXP, SEXP familySEXP, SEXP n_startsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type x(xSEXP);
     Rcpp::traits::input_parameter< std::string >::type family(familySEXP);
     Rcpp::traits::input_parameter< int >::type n_starts(n_startsSEXP);
