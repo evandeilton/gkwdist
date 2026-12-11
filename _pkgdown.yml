@@ -47,6 +47,11 @@ reference:
     contents:
       - gkwgetstartvalues
 
+  - title: "distributional Integration"
+    desc: "Vectorized constructors and S3 methods for the distributional ecosystem"
+    contents:
+      - dist_gkw
+
   - title: "Generalized Kumaraswamy (GKw) - Distribution"
     desc: "Density, CDF, quantile, and random generation (α, β, γ, δ, λ)"
     contents:
@@ -56,11 +61,12 @@ reference:
       - rgkw
 
   - title: "Generalized Kumaraswamy (GKw) - Inference"
-    desc: "Log-likelihood, gradient, and Hessian"
+    desc: "Log-likelihood, gradient, Hessian, and expected Fisher information"
     contents:
       - llgkw
       - grgkw
       - hsgkw
+      - figkw
 
   - title: "Beta-Kumaraswamy (BKw) - Distribution"
     desc: "Density, CDF, quantile, and random generation (α, β, γ, δ) — GKw with λ = 1"
@@ -71,11 +77,12 @@ reference:
       - rbkw
 
   - title: "Beta-Kumaraswamy (BKw) - Inference"
-    desc: "Log-likelihood, gradient, and Hessian"
+    desc: "Log-likelihood, gradient, Hessian, and expected Fisher information"
     contents:
       - llbkw
       - grbkw
       - hsbkw
+      - fibkw
 
   - title: "Kumaraswamy-Kumaraswamy (KKw) - Distribution"
     desc: "Density, CDF, quantile, and random generation (α, β, δ, λ) — GKw with γ = 1"
@@ -86,11 +93,12 @@ reference:
       - rkkw
 
   - title: "Kumaraswamy-Kumaraswamy (KKw) - Inference"
-    desc: "Log-likelihood, gradient, and Hessian"
+    desc: "Log-likelihood, gradient, Hessian, and expected Fisher information"
     contents:
       - llkkw
       - grkkw
       - hskkw
+      - fikkw
 
   - title: "Exponentiated Kumaraswamy (EKw) - Distribution"
     desc: "Density, CDF, quantile, and random generation (α, β, λ) — GKw with γ = 1, δ = 0"
@@ -101,11 +109,12 @@ reference:
       - rekw
 
   - title: "Exponentiated Kumaraswamy (EKw) - Inference"
-    desc: "Log-likelihood, gradient, and Hessian"
+    desc: "Log-likelihood, gradient, Hessian, and expected Fisher information"
     contents:
       - llekw
       - grekw
       - hsekw
+      - fiekw
 
   - title: "McDonald (MC) - Distribution"
     desc: "Density, CDF, quantile, and random generation (γ, δ, λ) — GKw with α = β = 1"
@@ -116,11 +125,12 @@ reference:
       - rmc
 
   - title: "McDonald (MC) - Inference"
-    desc: "Log-likelihood, gradient, and Hessian"
+    desc: "Log-likelihood, gradient, Hessian, and expected Fisher information"
     contents:
       - llmc
       - grmc
       - hsmc
+      - fimc
 
   - title: "Kumaraswamy (Kw) - Distribution"
     desc: "Density, CDF, quantile, and random generation (α, β) — GKw with γ = 1, δ = 0, λ = 1"
@@ -131,11 +141,12 @@ reference:
       - rkw
 
   - title: "Kumaraswamy (Kw) - Inference"
-    desc: "Log-likelihood, gradient, and Hessian"
+    desc: "Log-likelihood, gradient, Hessian, and expected Fisher information"
     contents:
       - llkw
       - grkw
       - hskw
+      - fikw
 
   - title: "Beta - Distribution"
     desc: "Density, CDF, quantile, and random generation (γ, δ) — GKw with α = β = λ = 1; Beta(γ, δ+1)"
@@ -146,11 +157,12 @@ reference:
       - rbeta_
 
   - title: "Beta - Inference"
-    desc: "Log-likelihood, gradient, and Hessian"
+    desc: "Log-likelihood, gradient, Hessian, and expected Fisher information"
     contents:
       - llbeta
       - grbeta
       - hsbeta
+      - fibeta
 
 home:
   title: "gkwdist: Generalized Kumaraswamy Distribution Family"

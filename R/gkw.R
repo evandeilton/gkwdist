@@ -947,3 +947,81 @@ hsgkw <- function(par, data) {
     PACKAGE = "gkwdist"
   )
 }
+
+
+# ============================================================================#
+# 8. EXPECTED FISHER INFORMATION (figkw)
+# ============================================================================#
+
+#' Expected Fisher Information Matrix of the Generalized Kumaraswamy (GKw) Distribution
+#'
+#' Computes the \eqn{n}-scaled expected Fisher information matrix for the
+#' five-parameter Generalized Kumaraswamy (GKw) distribution evaluated at
+#' \code{par = c(alpha, beta, gamma, delta, lambda)}.
+#'
+#' @param par Numeric vector of length 5 containing the distribution parameters
+#'   in the order \code{c(alpha, beta, gamma, delta, lambda)}, with
+#'   \code{alpha > 0}, \code{beta > 0}, \code{gamma > 0}, \code{delta >= 0},
+#'   and \code{lambda > 0}.
+#' @param n Single positive finite number giving the sample size multiplier
+#'   (default \code{1}).
+#'
+#' @return A symmetric unnamed \eqn{5 \times 5} numeric matrix representing
+#'   the expected Fisher information \eqn{I_n(\theta) = n\,I_1(\theta)} for
+#'   \eqn{\theta = (\alpha, \beta, \gamma, \delta, \lambda)}. Returns a
+#'   \eqn{5 \times 5} matrix of \code{NaN} with a warning if \code{par}
+#'   contains invalid parameter values.
+#'
+#' @details
+#' The per-observation expected Fisher information matrix is
+#' \deqn{I_1(\theta) = \mathbb{E}\bigl[-\nabla^2 \log f(X; \theta)\bigr]
+#'   = \mathbb{E}\bigl[\nabla \log f(X; \theta)\,\nabla \log f(X; \theta)^\top\bigr].}
+#' It matches the sign convention of \code{\link{hsgkw}} (observed information),
+#' so that \code{solve(figkw(par, n))} gives the asymptotic covariance matrix of
+#' the maximum likelihood estimator for a sample of size \code{n}.
+#'
+#' Because the GKw score has no general closed-form expectation with respect to
+#' \eqn{\alpha} and \eqn{\beta}, \code{figkw()} evaluates the quantile-space
+#' outer-product integral
+#' \deqn{I_1(\theta) = \int_0^1 s\bigl(\theta; Q(u)\bigr)\,s\bigl(\theta; Q(u)\bigr)^\top\,du}
+#' directly in log space using progressive nested tanh-sinh quadrature (with an
+#' adaptive 15-point Gauss-Kronrod fallback), guaranteeing exact symmetry and
+#' positive semidefiniteness.
+#'
+#' Although \eqn{I_1(\theta)} is finite and positive semidefinite across the
+#' entire parameter space, the five-parameter GKw model becomes locally
+#' non-identifiable (rank-deficient \eqn{I_1(\theta)}) on the boundary
+#' \eqn{\delta = 0}, on \eqn{\beta = 1}, and on \eqn{\gamma = \lambda = 1}.
+#'
+#' @seealso \code{\link{llgkw}}, \code{\link{grgkw}}, \code{\link{hsgkw}},
+#'   \code{\link{fibkw}}, \code{\link{fikkw}}, \code{\link{fiekw}},
+#'   \code{\link{fimc}}, \code{\link{fikw}}, \code{\link{fibeta}}
+#'
+#' @family Fisher information functions
+#'
+#' @examples
+#' par <- c(alpha = 2, beta = 3, gamma = 1.5, delta = 0.5, lambda = 1.2)
+#'
+#' ## Per-observation expected Fisher information
+#' I1 <- figkw(par)
+#' isSymmetric(I1)
+#' eigen(I1, symmetric = TRUE, only.values = TRUE)$values
+#'
+#' ## Asymptotic standard errors for n = 500
+#' sqrt(diag(solve(figkw(par, n = 500))))
+#'
+#' @export
+figkw <- function(par, n = 1) {
+  if (!is.numeric(par) || length(par) != 5L) {
+    stop("'par' must be a numeric vector of length 5")
+  }
+  if (!is.numeric(n) || length(n) != 1L || is.na(n) || !is.finite(n) || n <= 0) {
+    stop("'n' must be a single positive finite number")
+  }
+
+  .Call("_gkwdist_figkw",
+    as.numeric(par),
+    as.double(n),
+    PACKAGE = "gkwdist"
+  )
+}

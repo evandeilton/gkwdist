@@ -879,3 +879,75 @@ hsmc <- function(par, data) {
     PACKAGE = "gkwdist"
   )
 }
+
+
+# ============================================================================#
+# 8. EXPECTED FISHER INFORMATION (fimc)
+# ============================================================================#
+
+#' Expected Fisher Information Matrix of the McDonald (MC) Distribution
+#'
+#' Computes the exact closed-form \eqn{n}-scaled expected Fisher information
+#' matrix for the three-parameter McDonald (Generalized Beta of the First Kind)
+#' distribution evaluated at \code{par = c(gamma, delta, lambda)}.
+#'
+#' @param par Numeric vector of length 3 containing the distribution parameters
+#'   in the order \code{c(gamma, delta, lambda)}, with \code{gamma > 0},
+#'   \code{delta >= 0}, and \code{lambda > 0}.
+#' @param n Single positive finite number giving the sample size multiplier
+#'   (default \code{1}).
+#'
+#' @return A symmetric unnamed \eqn{3 \times 3} numeric matrix representing
+#'   the expected Fisher information \eqn{I_n(\theta) = n\,I_1(\theta)} for
+#'   \eqn{\theta = (\gamma, \delta, \lambda)}. Returns a
+#'   \eqn{3 \times 3} matrix of \code{NaN} with a warning if \code{par}
+#'   contains invalid parameter values.
+#'
+#' @details
+#' Because \eqn{Y = X^\lambda \sim \mathrm{Beta}(\gamma, \delta + 1)}, all six
+#' unique entries of \eqn{I_1(\gamma, \delta, \lambda)} admit exact closed
+#' forms in terms of the digamma (\eqn{\psi}) and trigamma (\eqn{\psi_1})
+#' functions across the entire valid parameter space (\eqn{\gamma > 0},
+#' \eqn{\delta \ge 0}, \eqn{\lambda > 0}):
+#' \itemize{
+#'   \item \eqn{I_{\gamma\gamma} = \psi_1(\gamma) - \psi_1(\gamma + \delta + 1)},
+#'   \item \eqn{I_{\gamma\delta} = -\psi_1(\gamma + \delta + 1)},
+#'   \item \eqn{I_{\delta\delta} = \psi_1(\delta + 1) - \psi_1(\gamma + \delta + 1)},
+#'   \item \eqn{I_{\gamma\lambda} = [\psi(\gamma + \delta + 1) - \psi(\gamma)] / \lambda},
+#'   \item \eqn{I_{\delta\lambda} = -(\gamma / \lambda)\,[\psi(\gamma + \delta + 1) - \psi(\gamma + 1)] / \delta}
+#'     (with removable limit \eqn{-(\gamma / \lambda)\psi_1(\gamma + 1)} at \eqn{\delta = 0}),
+#'   \item \eqn{I_{\lambda\lambda} = \lambda^{-2}\bigl\{1 + \frac{\gamma(\gamma + \delta)}{\delta - 1}[(\psi(\gamma + \delta) - \psi(\gamma + 1))^2 + \psi_1(\gamma + 1) - \psi_1(\gamma + \delta)]\bigr\}}
+#'     (with removable limit \eqn{\lambda^{-2}[1 - \gamma(\gamma + 1)\psi_2(\gamma + 1)]} at \eqn{\delta = 1}).
+#' }
+#' Matches the sign convention of \code{\link{hsmc}}. Note that on the boundary
+#' \eqn{\delta = 0}, the McDonald density depends on \eqn{(\gamma, \lambda)}
+#' only through \eqn{\gamma\lambda}, so \eqn{I_1(\theta)} is finite and
+#' positive semidefinite but rank-deficient.
+#'
+#' @seealso \code{\link{llmc}}, \code{\link{grmc}}, \code{\link{hsmc}},
+#'   \code{\link{figkw}}, \code{\link{fibkw}}, \code{\link{fikkw}},
+#'   \code{\link{fiekw}}, \code{\link{fikw}}, \code{\link{fibeta}}
+#'
+#' @family Fisher information functions
+#'
+#' @examples
+#' par <- c(gamma = 2, delta = 1.5, lambda = 1.2)
+#' I1 <- fimc(par)
+#' isSymmetric(I1)
+#' sqrt(diag(solve(fimc(par, n = 500))))
+#'
+#' @export
+fimc <- function(par, n = 1) {
+  if (!is.numeric(par) || length(par) != 3L) {
+    stop("'par' must be a numeric vector of length 3")
+  }
+  if (!is.numeric(n) || length(n) != 1L || is.na(n) || !is.finite(n) || n <= 0) {
+    stop("'n' must be a single positive finite number")
+  }
+
+  .Call("_gkwdist_fimc",
+    as.numeric(par),
+    as.double(n),
+    PACKAGE = "gkwdist"
+  )
+}

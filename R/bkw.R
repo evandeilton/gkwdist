@@ -877,3 +877,64 @@ hsbkw <- function(par, data) {
     PACKAGE = "gkwdist"
   )
 }
+
+
+# ============================================================================#
+# 8. EXPECTED FISHER INFORMATION (fibkw)
+# ============================================================================#
+
+#' Expected Fisher Information Matrix of the Beta-Kumaraswamy (BKw) Distribution
+#'
+#' Computes the \eqn{n}-scaled expected Fisher information matrix for the
+#' four-parameter Beta-Kumaraswamy (BKw) distribution evaluated at
+#' \code{par = c(alpha, beta, gamma, delta)}.
+#'
+#' @param par Numeric vector of length 4 containing the distribution parameters
+#'   in the order \code{c(alpha, beta, gamma, delta)}, with \code{alpha > 0},
+#'   \code{beta > 0}, \code{gamma > 0}, and \code{delta >= 0}.
+#' @param n Single positive finite number giving the sample size multiplier
+#'   (default \code{1}).
+#'
+#' @return A symmetric unnamed \eqn{4 \times 4} numeric matrix representing
+#'   the expected Fisher information \eqn{I_n(\theta) = n\,I_1(\theta)} for
+#'   \eqn{\theta = (\alpha, \beta, \gamma, \delta)}. Returns a
+#'   \eqn{4 \times 4} matrix of \code{NaN} with a warning if \code{par}
+#'   contains invalid parameter values.
+#'
+#' @details
+#' Evaluates \eqn{I_1(\theta) = \int_0^1 s(\theta; Q(u))\,s(\theta; Q(u))^\top\,du}
+#' directly in log space via progressive nested tanh-sinh quadrature (with an
+#' adaptive 15-point Gauss-Kronrod fallback), matching the sign convention of
+#' \code{\link{hsbkw}}.
+#'
+#' Note that when \eqn{\gamma = 1}, the BKw density depends on
+#' \eqn{(\beta, \delta)} only through \eqn{\beta(\delta + 1)}, so
+#' \eqn{I_1(\theta)} is finite and positive semidefinite but rank-deficient.
+#'
+#' @seealso \code{\link{llbkw}}, \code{\link{grbkw}}, \code{\link{hsbkw}},
+#'   \code{\link{figkw}}, \code{\link{fikkw}}, \code{\link{fiekw}},
+#'   \code{\link{fimc}}, \code{\link{fikw}}, \code{\link{fibeta}}
+#'
+#' @family Fisher information functions
+#'
+#' @examples
+#' par <- c(alpha = 2, beta = 3, gamma = 1.5, delta = 0.5)
+#' I1 <- fibkw(par)
+#' isSymmetric(I1)
+#' sqrt(diag(solve(fibkw(par, n = 500))))
+#'
+#' @export
+fibkw <- function(par, n = 1) {
+  if (!is.numeric(par) || length(par) != 4L) {
+    stop("'par' must be a numeric vector of length 4")
+  }
+  if (!is.numeric(n) || length(n) != 1L || is.na(n) || !is.finite(n) || n <= 0) {
+    stop("'n' must be a single positive finite number")
+  }
+
+  .Call("_gkwdist_fibkw",
+    as.numeric(par),
+    as.double(n),
+    PACKAGE = "gkwdist"
+  )
+}

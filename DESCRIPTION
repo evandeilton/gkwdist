@@ -24,6 +24,8 @@ BugReports: https://github.com/evandeilton/gkwdist/issues
 Encoding: UTF-8
 Language: en-US
 Roxygen: list(markdown = TRUE)
+Depends:
+    R (>= 3.6.0)
 Imports: 
     Rcpp,
     magrittr
@@ -31,6 +33,8 @@ LinkingTo:
     Rcpp,
     RcppArmadillo
 Suggests: 
+    distributional (>= 0.4.0),
+    generics,
     knitr,
     microbenchmark,
     numDeriv,

@@ -399,6 +399,83 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// fibeta
+Rcpp::NumericMatrix fibeta(const Rcpp::NumericVector& par, double n);
+RcppExport SEXP _gkwdist_fibeta(SEXP parSEXP, SEXP nSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
+    Rcpp::traits::input_parameter< double >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(fibeta(par, n));
+    return rcpp_result_gen;
+END_RCPP
+}
+// fikw
+Rcpp::NumericMatrix fikw(const Rcpp::NumericVector& par, double n);
+RcppExport SEXP _gkwdist_fikw(SEXP parSEXP, SEXP nSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
+    Rcpp::traits::input_parameter< double >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(fikw(par, n));
+    return rcpp_result_gen;
+END_RCPP
+}
+// fimc
+Rcpp::NumericMatrix fimc(const Rcpp::NumericVector& par, double n);
+RcppExport SEXP _gkwdist_fimc(SEXP parSEXP, SEXP nSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
+    Rcpp::traits::input_parameter< double >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(fimc(par, n));
+    return rcpp_result_gen;
+END_RCPP
+}
+// fiekw
+Rcpp::NumericMatrix fiekw(const Rcpp::NumericVector& par, double n);
+RcppExport SEXP _gkwdist_fiekw(SEXP parSEXP, SEXP nSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
+    Rcpp::traits::input_parameter< double >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(fiekw(par, n));
+    return rcpp_result_gen;
+END_RCPP
+}
+// fibkw
+Rcpp::NumericMatrix fibkw(const Rcpp::NumericVector& par, double n);
+RcppExport SEXP _gkwdist_fibkw(SEXP parSEXP, SEXP nSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
+    Rcpp::traits::input_parameter< double >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(fibkw(par, n));
+    return rcpp_result_gen;
+END_RCPP
+}
+// fikkw
+Rcpp::NumericMatrix fikkw(const Rcpp::NumericVector& par, double n);
+RcppExport SEXP _gkwdist_fikkw(SEXP parSEXP, SEXP nSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
+    Rcpp::traits::input_parameter< double >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(fikkw(par, n));
+    return rcpp_result_gen;
+END_RCPP
+}
+// figkw
+Rcpp::NumericMatrix figkw(const Rcpp::NumericVector& par, double n);
+RcppExport SEXP _gkwdist_figkw(SEXP parSEXP, SEXP nSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
+    Rcpp::traits::input_parameter< double >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(figkw(par, n));
+    return rcpp_result_gen;
+END_RCPP
+}
 // dgkw
 Rcpp::NumericVector dgkw(const arma::vec& x, const Rcpp::NumericVector& alpha, const Rcpp::NumericVector& beta, const Rcpp::NumericVector& gamma, const Rcpp::NumericVector& delta, const Rcpp::NumericVector& lambda, bool log_prob);
 RcppExport SEXP _gkwdist_dgkw(SEXP xSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lambdaSEXP, SEXP log_probSEXP) {
@@ -740,6 +817,13 @@ static const R_CallMethodDef CallEntries[] = {
     {"_gkwdist_llekw", (DL_FUNC) &_gkwdist_llekw, 2},
     {"_gkwdist_grekw", (DL_FUNC) &_gkwdist_grekw, 2},
     {"_gkwdist_hsekw", (DL_FUNC) &_gkwdist_hsekw, 2},
+    {"_gkwdist_fibeta", (DL_FUNC) &_gkwdist_fibeta, 2},
+    {"_gkwdist_fikw", (DL_FUNC) &_gkwdist_fikw, 2},
+    {"_gkwdist_fimc", (DL_FUNC) &_gkwdist_fimc, 2},
+    {"_gkwdist_fiekw", (DL_FUNC) &_gkwdist_fiekw, 2},
+    {"_gkwdist_fibkw", (DL_FUNC) &_gkwdist_fibkw, 2},
+    {"_gkwdist_fikkw", (DL_FUNC) &_gkwdist_fikkw, 2},
+    {"_gkwdist_figkw", (DL_FUNC) &_gkwdist_figkw, 2},
     {"_gkwdist_dgkw", (DL_FUNC) &_gkwdist_dgkw, 7},
     {"_gkwdist_pgkw", (DL_FUNC) &_gkwdist_pgkw, 8},
     {"_gkwdist_qgkw", (DL_FUNC) &_gkwdist_qgkw, 8},

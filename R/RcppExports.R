@@ -113,6 +113,34 @@
     .Call(`_gkwdist_hsekw`, par, data)
 }
 
+.fibeta_cpp <- function(par, n = 1.0) {
+    .Call(`_gkwdist_fibeta`, par, n)
+}
+
+.fikw_cpp <- function(par, n = 1.0) {
+    .Call(`_gkwdist_fikw`, par, n)
+}
+
+.fimc_cpp <- function(par, n = 1.0) {
+    .Call(`_gkwdist_fimc`, par, n)
+}
+
+.fiekw_cpp <- function(par, n = 1.0) {
+    .Call(`_gkwdist_fiekw`, par, n)
+}
+
+.fibkw_cpp <- function(par, n = 1.0) {
+    .Call(`_gkwdist_fibkw`, par, n)
+}
+
+.fikkw_cpp <- function(par, n = 1.0) {
+    .Call(`_gkwdist_fikkw`, par, n)
+}
+
+.figkw_cpp <- function(par, n = 1.0) {
+    .Call(`_gkwdist_figkw`, par, n)
+}
+
 .dgkw_cpp <- function(x, alpha, beta, gamma, delta, lambda, log_prob = FALSE) {
     .Call(`_gkwdist_dgkw`, x, alpha, beta, gamma, delta, lambda, log_prob)
 }

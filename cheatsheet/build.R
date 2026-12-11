@@ -88,14 +88,15 @@ if (!requireNamespace("xfun", quietly = TRUE)) stop("package 'xfun' is required"
 # The matrix on page 1 names every exported distribution and likelihood
 # function, and its heading counts them. Take both from the namespace, so a
 # gained or lost export is a build error rather than a quietly wrong sheet.
-api <- grep("^(d|p|q|r|ll|gr|hs)[a-z_]+$", getNamespaceExports("gkwdist"), value = TRUE)
+api <- grep("^(d|p|q|r|ll|gr|hs)(gkw|bkw|kkw|ekw|mc|kw|beta_?)$",
+            getNamespaceExports("gkwdist"), value = TRUE)
 absent <- api[!vapply(api, function(f)
   grepl(paste0(">", f, "<"), html, fixed = TRUE), logical(1))]
 if (length(absent)) {
   stop("exported but missing from the function matrix: ", paste(absent, collapse = ", "))
 }
 listed <- unique(unlist(regmatches(html,
-  gregexpr("(?<=<td>)(d|p|q|r|ll|gr|hs)[a-z_]+(?=</td>)", html, perl = TRUE))))
+  gregexpr("(?<=<td>)(d|p|q|r|ll|gr|hs)(gkw|bkw|kkw|ekw|mc|kw|beta_?)(?=</td>)", html, perl = TRUE))))
 if (length(setdiff(listed, api))) {
   stop("in the function matrix but not exported: ", paste(setdiff(listed, api), collapse = ", "))
 }
