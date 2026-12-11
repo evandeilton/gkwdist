@@ -15,6 +15,21 @@ Helper functions for parameter initialization
 - [`gkwgetstartvalues()`](https://evandeilton.github.io/gkwdist/reference/gkwgetstartvalues.md)
   : Estimate Distribution Parameters Using Method of Moments
 
+## distributional Integration
+
+Vectorized constructors and S3 methods for the distributional ecosystem
+
+- [`dist_gkw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  [`dist_bkw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  [`dist_kkw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  [`dist_ekw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  [`dist_mc()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  [`dist_kw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  [`dist_beta_()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  :
+
+  Generalized Kumaraswamy Family Distributions for `distributional`
+
 ## Generalized Kumaraswamy (GKw) - Distribution
 
 Density, CDF, quantile, and random generation (α, β, γ, δ, λ)
@@ -31,7 +46,7 @@ Density, CDF, quantile, and random generation (α, β, γ, δ, λ)
 
 ## Generalized Kumaraswamy (GKw) - Inference
 
-Log-likelihood, gradient, and Hessian
+Log-likelihood, gradient, Hessian, and expected Fisher information
 
 - [`llgkw()`](https://evandeilton.github.io/gkwdist/reference/llgkw.md)
   : Negative Log-Likelihood for the Generalized Kumaraswamy Distribution
@@ -40,6 +55,9 @@ Log-likelihood, gradient, and Hessian
 - [`hsgkw()`](https://evandeilton.github.io/gkwdist/reference/hsgkw.md)
   : Hessian Matrix of the Negative Log-Likelihood for the GKw
   Distribution
+- [`figkw()`](https://evandeilton.github.io/gkwdist/reference/figkw.md)
+  : Expected Fisher Information Matrix of the Generalized Kumaraswamy
+  (GKw) Distribution
 
 ## Beta-Kumaraswamy (BKw) - Distribution
 
@@ -58,7 +76,7 @@ Density, CDF, quantile, and random generation (α, β, γ, δ) — GKw with λ
 
 ## Beta-Kumaraswamy (BKw) - Inference
 
-Log-likelihood, gradient, and Hessian
+Log-likelihood, gradient, Hessian, and expected Fisher information
 
 - [`llbkw()`](https://evandeilton.github.io/gkwdist/reference/llbkw.md)
   : Negative Log-Likelihood for the Beta-Kumaraswamy (BKw) Distribution
@@ -66,6 +84,9 @@ Log-likelihood, gradient, and Hessian
   : Gradient of the Negative Log-Likelihood for the BKw Distribution
 - [`hsbkw()`](https://evandeilton.github.io/gkwdist/reference/hsbkw.md)
   : Hessian Matrix of the Negative Log-Likelihood for the BKw
+  Distribution
+- [`fibkw()`](https://evandeilton.github.io/gkwdist/reference/fibkw.md)
+  : Expected Fisher Information Matrix of the Beta-Kumaraswamy (BKw)
   Distribution
 
 ## Kumaraswamy-Kumaraswamy (KKw) - Distribution
@@ -84,7 +105,7 @@ Density, CDF, quantile, and random generation (α, β, δ, λ) — GKw with γ
 
 ## Kumaraswamy-Kumaraswamy (KKw) - Inference
 
-Log-likelihood, gradient, and Hessian
+Log-likelihood, gradient, Hessian, and expected Fisher information
 
 - [`llkkw()`](https://evandeilton.github.io/gkwdist/reference/llkkw.md)
   : Negative Log-Likelihood for the KKw Distribution
@@ -93,6 +114,9 @@ Log-likelihood, gradient, and Hessian
 - [`hskkw()`](https://evandeilton.github.io/gkwdist/reference/hskkw.md)
   : Hessian Matrix of the Negative Log-Likelihood for the KKw
   Distribution
+- [`fikkw()`](https://evandeilton.github.io/gkwdist/reference/fikkw.md)
+  : Expected Fisher Information Matrix of the Kumaraswamy-Kumaraswamy
+  (KKw) Distribution
 
 ## Exponentiated Kumaraswamy (EKw) - Distribution
 
@@ -111,7 +135,7 @@ Density, CDF, quantile, and random generation (α, β, λ) — GKw with γ =
 
 ## Exponentiated Kumaraswamy (EKw) - Inference
 
-Log-likelihood, gradient, and Hessian
+Log-likelihood, gradient, Hessian, and expected Fisher information
 
 - [`llekw()`](https://evandeilton.github.io/gkwdist/reference/llekw.md)
   : Negative Log-Likelihood for the Exponentiated Kumaraswamy (EKw)
@@ -121,6 +145,9 @@ Log-likelihood, gradient, and Hessian
 - [`hsekw()`](https://evandeilton.github.io/gkwdist/reference/hsekw.md)
   : Hessian Matrix of the Negative Log-Likelihood for the EKw
   Distribution
+- [`fiekw()`](https://evandeilton.github.io/gkwdist/reference/fiekw.md)
+  : Expected Fisher Information Matrix of the Exponentiated Kumaraswamy
+  (EKw) Distribution
 
 ## McDonald (MC) - Distribution
 
@@ -139,7 +166,7 @@ Density, CDF, quantile, and random generation (γ, δ, λ) — GKw with α = β
 
 ## McDonald (MC) - Inference
 
-Log-likelihood, gradient, and Hessian
+Log-likelihood, gradient, Hessian, and expected Fisher information
 
 - [`llmc()`](https://evandeilton.github.io/gkwdist/reference/llmc.md) :
   Negative Log-Likelihood for the McDonald (Mc)/Beta Power Distribution
@@ -149,6 +176,8 @@ Log-likelihood, gradient, and Hessian
 - [`hsmc()`](https://evandeilton.github.io/gkwdist/reference/hsmc.md) :
   Hessian Matrix of the Negative Log-Likelihood for the McDonald
   (Mc)/Beta Power Distribution
+- [`fimc()`](https://evandeilton.github.io/gkwdist/reference/fimc.md) :
+  Expected Fisher Information Matrix of the McDonald (MC) Distribution
 
 ## Kumaraswamy (Kw) - Distribution
 
@@ -167,7 +196,7 @@ Density, CDF, quantile, and random generation (α, β) — GKw with γ = 1, δ
 
 ## Kumaraswamy (Kw) - Inference
 
-Log-likelihood, gradient, and Hessian
+Log-likelihood, gradient, Hessian, and expected Fisher information
 
 - [`llkw()`](https://evandeilton.github.io/gkwdist/reference/llkw.md) :
   Negative Log-Likelihood for the Kumaraswamy (Kw) Distribution
@@ -176,6 +205,9 @@ Log-likelihood, gradient, and Hessian
   Distribution
 - [`hskw()`](https://evandeilton.github.io/gkwdist/reference/hskw.md) :
   Hessian Matrix of the Negative Log-Likelihood for the Kw Distribution
+- [`fikw()`](https://evandeilton.github.io/gkwdist/reference/fikw.md) :
+  Expected Fisher Information Matrix of the Kumaraswamy (Kw)
+  Distribution
 
 ## Beta - Distribution
 
@@ -196,7 +228,7 @@ Density, CDF, quantile, and random generation (γ, δ) — GKw with α = β =
 
 ## Beta - Inference
 
-Log-likelihood, gradient, and Hessian
+Log-likelihood, gradient, Hessian, and expected Fisher information
 
 - [`llbeta()`](https://evandeilton.github.io/gkwdist/reference/llbeta.md)
   : Negative Log-Likelihood for the Beta Distribution (gamma, delta+1
@@ -207,3 +239,5 @@ Log-likelihood, gradient, and Hessian
 - [`hsbeta()`](https://evandeilton.github.io/gkwdist/reference/hsbeta.md)
   : Hessian Matrix of the Negative Log-Likelihood for the Beta
   Distribution (gamma, delta+1 Parameterization)
+- [`fibeta()`](https://evandeilton.github.io/gkwdist/reference/fibeta.md)
+  : Expected Fisher Information Matrix of the Beta Distribution
