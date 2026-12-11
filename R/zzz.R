@@ -38,6 +38,31 @@ NULL
 #' @useDynLib gkwdist, .registration = TRUE
 NULL
 
+.register_s3_method <- function(pkg, generic, class) {
+  fun <- get(paste0(generic, ".", class), envir = asNamespace("gkwdist"))
+  register <- function(...) {
+    envir <- asNamespace(pkg)
+    if (exists(generic, envir = envir, inherits = FALSE)) {
+      registerS3method(generic, class, fun, envir = envir)
+    }
+  }
+  if (isNamespaceLoaded(pkg)) {
+    register()
+  }
+  setHook(packageEvent(pkg, "onLoad"), register)
+}
+
+.onLoad <- function(libname, pkgname) {
+  dist_classes <- c(
+    "dist_gkw", "dist_bkw", "dist_kkw", "dist_ekw",
+    "dist_mc", "dist_kw", "dist_beta_"
+  )
+  for (cls in dist_classes) {
+    .register_s3_method("distributional", "log_density", cls)
+    .register_s3_method("distributional", "log_cdf", cls)
+  }
+}
+
 .onUnload <- function(libpath) {
   library.dynam.unload("gkwdist", libpath)
 }

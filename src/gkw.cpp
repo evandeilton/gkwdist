@@ -118,43 +118,8 @@ static inline void gkw_log_chain(double log_x, double alpha, double beta,
   log_z        = gkw_log1mexp_pow(log_v_beta, log_w, log_w_lambda, lambda);
 }
 
-// log_v and log_w each underflow to 0 in the regime where their true values are
-// -x^alpha and -v^beta. The quotient they multiply has overflowed by exactly the
-// reciprocal amount, so the product is finite while the two factors are 0 and
-// +Inf -- and 0 * Inf is NaN. That is how grgkw() returned an all-NaN gradient
-// where llgkw() was finite and numDeriv gave an ordinary answer:
-//
-//   par = (1, 200, 1.5, 2, 1), x = c(.10,.25,.40,.72,.99)
-//     grgkw           NaN NaN NaN NaN NaN
-//     numDeriv::grad  -1897.99  20.32  -6.76  1354.07  -15.00
-//
-// Substituting the magnitude back inside the exponential keeps the product
-// exact and finite:  log_v * exp(E)  ->  -exp(log_x_alpha + E). The two
-// familiar limits fall out of it: with E = log_v_beta - log_w the result is
-// -1/beta, and the lambda term's -1/lambda likewise.
-static inline double gkw_mul_small_log(double log_small, double log_magnitude,
-                                       double E) {
-  // log_small is a logarithm of something in (0, 1], so it is <= 0 and the
-  // product is <= 0 too.
-  //
-  // Exactly 0 means the linear quantity underflowed completely and the
-  // magnitude has to come from one level up. Short of that, log_small can still
-  // be subnormal while exp(E) has already overflowed to +Inf -- and a subnormal
-  // times +Inf is -Inf, not the finite product it stands for. Both cases are
-  // handled by moving the magnitude inside the exponential, which needs only
-  // the sum of the logs to be representable.
-  //
-  // The direct multiply is kept wherever exp(E) cannot overflow, so ordinary
-  // data is bit-identical and pays nothing for the extra log().
-  //
-  // A subnormal log_small is no better than 0 as a factor: it carries only a
-  // few significant bits, so the direct multiply returned the product to that
-  // precision. log(-log_small) comes from gkw_log_neg_log1mexp(), which takes
-  // the magnitude from one level up whenever log_small is not a normal double.
-  const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
-  if (log_small < -DBL_MIN_NORMAL && E < 700.0) return log_small * std::exp(E);
-  return -std::exp(gkw_log_neg_log1mexp(log_magnitude, log_small) + E);
-}
+// gkw_mul_small_log() is now defined in src/utils.h so that both grgkw()/hsgkw()
+// and src/fisher.cpp share the exact same log-space product bridge.
 
 
 // ============================================================================

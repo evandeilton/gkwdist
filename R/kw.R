@@ -790,6 +790,84 @@ hskw <- function(par, data) {
   )
 }
 
+
+# ============================================================================#
+# 8. EXPECTED FISHER INFORMATION (fikw)
+# ============================================================================#
+
+#' Expected Fisher Information Matrix of the Kumaraswamy (Kw) Distribution
+#'
+#' Computes the exact closed-form \eqn{n}-scaled expected Fisher information
+#' matrix for the two-parameter Kumaraswamy (Kw) distribution evaluated at
+#' \code{par = c(alpha, beta)}.
+#'
+#' @param par Numeric vector of length 2 containing the distribution parameters
+#'   in the order \code{c(alpha, beta)}, with \code{alpha > 0} and
+#'   \code{beta > 0}.
+#' @param n Single positive finite number giving the sample size multiplier
+#'   (default \code{1}).
+#'
+#' @return A symmetric unnamed \eqn{2 \times 2} numeric matrix representing
+#'   the expected Fisher information \eqn{I_n(\theta) = n\,I_1(\theta)} for
+#'   \eqn{\theta = (\alpha, \beta)}. Returns a \eqn{2 \times 2} matrix of
+#'   \code{NaN} with a warning if \code{par} contains invalid parameter values.
+#'
+#' @details
+#' The per-observation expected Fisher information matrix is strictly finite
+#' and positive definite for all \eqn{\alpha > 0} and \eqn{\beta > 0}
+#' (including \eqn{\beta \le 2}):
+#' \itemize{
+#'   \item \eqn{I_{\alpha\alpha} = \alpha^{-2}\bigl\{1 + \frac{\beta}{\beta - 2}[(\psi(\beta) - \psi(2))^2 + \psi_1(2) - \psi_1(\beta)]\bigr\}},
+#'     with removable limit \eqn{\alpha^{-2}[1 - 2\psi_2(2)]} at \eqn{\beta = 2},
+#'   \item \eqn{I_{\alpha\beta} = -\alpha^{-1}\,[\psi(\beta + 1) - \psi(2)] / (\beta - 1)},
+#'     with removable limit \eqn{-\psi_1(2) / \alpha} at \eqn{\beta = 1},
+#'   \item \eqn{I_{\beta\beta} = 1 / \beta^2}.
+#' }
+#' Series expansions remove the \eqn{0/0} removable singularities at
+#' \eqn{\beta = 1} and \eqn{\beta = 2} and eliminate cancellation as
+#' \eqn{\beta \to 0^+}. Matches the sign convention of \code{\link{hskw}}.
+#'
+#' @references
+#' Jones, M. C. (2009). Kumaraswamy's distribution: A beta-type distribution
+#' with some tractability advantages. \emph{Statistical Methodology}, 6(1),
+#' 70--81. \doi{10.1016/j.stamet.2008.04.001}
+#'
+#' Lemonte, A. J. (2011). Improved point estimation for the Kumaraswamy
+#' distribution. \emph{Journal of Statistical Computation and Simulation},
+#' 81(12), 1971--1982. \doi{10.1080/00949655.2010.511621}
+#'
+#' @seealso \code{\link{llkw}}, \code{\link{grkw}}, \code{\link{hskw}},
+#'   \code{\link{figkw}}, \code{\link{fibkw}}, \code{\link{fikkw}},
+#'   \code{\link{fiekw}}, \code{\link{fimc}}, \code{\link{fibeta}}
+#'
+#' @family Fisher information functions
+#'
+#' @examples
+#' par <- c(alpha = 2, beta = 3)
+#' I1 <- fikw(par)
+#' isSymmetric(I1)
+#'
+#' ## Valid and finite across all beta > 0, including beta <= 2
+#' fikw(c(2, 0.5))
+#' fikw(c(2, 1))
+#' fikw(c(2, 2))
+#'
+#' @export
+fikw <- function(par, n = 1) {
+  if (!is.numeric(par) || length(par) != 2L) {
+    stop("'par' must be a numeric vector of length 2")
+  }
+  if (!is.numeric(n) || length(n) != 1L || is.na(n) || !is.finite(n) || n <= 0) {
+    stop("'n' must be a single positive finite number")
+  }
+
+  .Call("_gkwdist_fikw",
+    as.numeric(par),
+    as.double(n),
+    PACKAGE = "gkwdist"
+  )
+}
+
 # ============================================================================#
 # END
 # ============================================================================#

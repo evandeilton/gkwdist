@@ -548,10 +548,11 @@ inline double gkw_phi_1m_cu_over_1m1muc(double log_u, double c, double log_1mc) 
 }
 
 /**
- * gkw_trigamma_diff: R::trigamma(a) - R::trigamma(a + s) for a > 0, s > 0,
+ * gkw_trigamma_diff: R::trigamma(a) - R::trigamma(a + s) for a > 0, s >= 0,
  * without catastrophic cancellation when a >> s.
  */
 inline double gkw_trigamma_diff(double a, double s) {
+  if (s == 0.0) return 0.0;
   if (s >= 1.0 && s <= 20.0 && s == std::round(s)) {
     const int k = static_cast<int>(s);
     double sum = 0.0;
@@ -582,7 +583,66 @@ inline double gkw_trigamma_diff(double a, double s) {
     return d1 + 0.5 * d2 + (1.0 / 6.0) * d3 - (1.0 / 30.0) * d5 +
            (1.0 / 42.0) * d7 - (1.0 / 30.0) * d9;
   }
+  if (a >= 1.0e-40 && s < 1.0e-4 * a) {
+    const double p2 = R::psigamma(a, 2);
+    const double p3 = R::psigamma(a, 3);
+    const double p4 = R::psigamma(a, 4);
+    const double p5 = R::psigamma(a, 5);
+    return -s * (p2 + s * (0.5 * p3 + s * ((1.0 / 6.0) * p4 + (1.0 / 24.0) * s * p5)));
+  }
   return R::trigamma(a) - R::trigamma(a + s);
+}
+
+/**
+ * gkw_digamma_diff: R::digamma(a + s) - R::digamma(a) for a > 0, s >= 0,
+ * without catastrophic cancellation when a >> s.
+ */
+inline double gkw_digamma_diff(double a, double s) {
+  if (s == 0.0) return 0.0;
+  if (s >= 1.0 && s <= 20.0 && s == std::round(s)) {
+    const int k = static_cast<int>(s);
+    double sum = 0.0;
+    for (int j = 0; j < k; ++j) {
+      sum += 1.0 / (a + j);
+    }
+    return sum;
+  }
+  if (a >= 100.0) {
+    const double u = 1.0 / a;
+    const double v = 1.0 / (a + s);
+    const double ratio = (s > a) ? (1.0 / (1.0 + a / s)) : ((s / a) / (1.0 + s / a));
+    const double d1 = u * ratio;
+    const double u2 = u * u, v2 = v * v;
+    const double d2 = d1 * (u + v);
+    const double d4 = d2 * (u2 + v2);
+    const double u4 = u2 * u2, v4 = v2 * v2;
+    const double d6 = d2 * (u4 + u2 * v2 + v4);
+    const double d8 = d4 * (u4 + v4);
+    const double log_term = (s > a)
+        ? ((std::log(s) - std::log(a)) + std::log1p(a / s))
+        : std::log1p(s / a);
+    return log_term + 0.5 * d1 + (1.0 / 12.0) * d2 - (1.0 / 120.0) * d4 +
+           (1.0 / 252.0) * d6 - (1.0 / 240.0) * d8;
+  }
+  if (a >= 1.0e-40 && s < 1.0e-4 * a) {
+    const double p1 = R::trigamma(a);
+    const double p2 = R::psigamma(a, 2);
+    const double p3 = R::psigamma(a, 3);
+    const double p4 = R::psigamma(a, 4);
+    return s * (p1 + s * (0.5 * p2 + s * ((1.0 / 6.0) * p3 + (1.0 / 24.0) * s * p4)));
+  }
+  return R::digamma(a + s) - R::digamma(a);
+}
+
+/**
+ * gkw_mul_small_log: compute log_small * exp(E) without 0 * Inf = NaN
+ * when log_small (a logarithm of a quantity in (0, 1]) is subnormal or 0
+ * while exp(E) overflows by the reciprocal amount.
+ */
+inline double gkw_mul_small_log(double log_small, double log_magnitude, double E) {
+  const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
+  if (log_small < -DBL_MIN_NORMAL && E < 700.0) return log_small * std::exp(E);
+  return -std::exp(gkw_log_neg_log1mexp(log_magnitude, log_small) + E);
 }
 
 /**

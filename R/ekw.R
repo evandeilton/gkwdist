@@ -869,3 +869,64 @@ hsekw <- function(par, data) {
     PACKAGE = "gkwdist"
   )
 }
+
+
+# ============================================================================#
+# 8. EXPECTED FISHER INFORMATION (fiekw)
+# ============================================================================#
+
+#' Expected Fisher Information Matrix of the Exponentiated Kumaraswamy (EKw) Distribution
+#'
+#' Computes the \eqn{n}-scaled expected Fisher information matrix for the
+#' three-parameter Exponentiated Kumaraswamy (EKw) distribution evaluated at
+#' \code{par = c(alpha, beta, lambda)}.
+#'
+#' @param par Numeric vector of length 3 containing the distribution parameters
+#'   in the order \code{c(alpha, beta, lambda)}, with \code{alpha > 0},
+#'   \code{beta > 0}, and \code{lambda > 0}.
+#' @param n Single positive finite number giving the sample size multiplier
+#'   (default \code{1}).
+#'
+#' @return A symmetric unnamed \eqn{3 \times 3} numeric matrix representing
+#'   the expected Fisher information \eqn{I_n(\theta) = n\,I_1(\theta)} for
+#'   \eqn{\theta = (\alpha, \beta, \lambda)}. Returns a
+#'   \eqn{3 \times 3} matrix of \code{NaN} with a warning if \code{par}
+#'   contains invalid parameter values.
+#'
+#' @details
+#' Evaluates \eqn{I_1(\theta) = \int_0^1 s(\theta; Q(u))\,s(\theta; Q(u))^\top\,du}
+#' directly in log space via progressive nested tanh-sinh quadrature (with an
+#' adaptive 15-point Gauss-Kronrod fallback), matching the sign convention of
+#' \code{\link{hsekw}}.
+#'
+#' Note that when \eqn{\beta = 1}, the EKw density depends on
+#' \eqn{(\alpha, \lambda)} only through \eqn{\alpha\lambda}, so
+#' \eqn{I_1(\theta)} is finite and positive semidefinite but rank-deficient.
+#'
+#' @seealso \code{\link{llekw}}, \code{\link{grekw}}, \code{\link{hsekw}},
+#'   \code{\link{figkw}}, \code{\link{fibkw}}, \code{\link{fikkw}},
+#'   \code{\link{fimc}}, \code{\link{fikw}}, \code{\link{fibeta}}
+#'
+#' @family Fisher information functions
+#'
+#' @examples
+#' par <- c(alpha = 2, beta = 3, lambda = 1.5)
+#' I1 <- fiekw(par)
+#' isSymmetric(I1)
+#' sqrt(diag(solve(fiekw(par, n = 500))))
+#'
+#' @export
+fiekw <- function(par, n = 1) {
+  if (!is.numeric(par) || length(par) != 3L) {
+    stop("'par' must be a numeric vector of length 3")
+  }
+  if (!is.numeric(n) || length(n) != 1L || is.na(n) || !is.finite(n) || n <= 0) {
+    stop("'n' must be a single positive finite number")
+  }
+
+  .Call("_gkwdist_fiekw",
+    as.numeric(par),
+    as.double(n),
+    PACKAGE = "gkwdist"
+  )
+}

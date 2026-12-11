@@ -848,3 +848,69 @@ hsbeta <- function(par, data) {
     PACKAGE = "gkwdist"
   )
 }
+
+
+# ============================================================================#
+# 8. EXPECTED FISHER INFORMATION (fibeta)
+# ============================================================================#
+
+#' Expected Fisher Information Matrix of the Beta Distribution
+#'
+#' Computes the exact closed-form \eqn{n}-scaled expected Fisher information
+#' matrix for the Beta distribution under the GKw parameterization
+#' \eqn{\mathrm{Beta}(\gamma, \delta + 1)}, evaluated at
+#' \code{par = c(gamma, delta)}.
+#'
+#' @param par Numeric vector of length 2 containing the distribution parameters
+#'   in the order \code{c(gamma, delta)}, with \code{gamma > 0} and
+#'   \code{delta >= 0}.
+#' @param n Single positive finite number giving the sample size multiplier
+#'   (default \code{1}).
+#'
+#' @return A symmetric unnamed \eqn{2 \times 2} numeric matrix representing
+#'   the expected Fisher information \eqn{I_n(\theta) = n\,I_1(\theta)} for
+#'   \eqn{\theta = (\gamma, \delta)}. Returns a \eqn{2 \times 2} matrix of
+#'   \code{NaN} with a warning if \code{par} contains invalid parameter values.
+#'
+#' @details
+#' For \eqn{\mathrm{Beta}(\gamma, \delta + 1)}, the negative log-likelihood
+#' Hessian is data-independent, so the expected and observed Fisher information
+#' matrices coincide identically:
+#' \deqn{I_1(\gamma, \delta) = \begin{pmatrix}
+#'   \psi_1(\gamma) - \psi_1(\gamma + \delta + 1) & -\psi_1(\gamma + \delta + 1) \\
+#'   -\psi_1(\gamma + \delta + 1) & \psi_1(\delta + 1) - \psi_1(\gamma + \delta + 1)
+#' \end{pmatrix},}
+#' where \eqn{\psi_1} is the trigamma function. Strictly positive definite for
+#' all \eqn{\gamma > 0} and \eqn{\delta \ge 0}. Matches the sign convention of
+#' \code{\link{hsbeta}}.
+#'
+#' @seealso \code{\link{llbeta}}, \code{\link{grbeta}}, \code{\link{hsbeta}},
+#'   \code{\link{figkw}}, \code{\link{fibkw}}, \code{\link{fikkw}},
+#'   \code{\link{fiekw}}, \code{\link{fimc}}, \code{\link{fikw}}
+#'
+#' @family Fisher information functions
+#'
+#' @examples
+#' par <- c(gamma = 2, delta = 3)
+#' I1 <- fibeta(par)
+#' isSymmetric(I1)
+#'
+#' ## Matches hsbeta(par, x) for any valid sample x of length n
+#' x <- rbeta_(50, 2, 3)
+#' all.equal(fibeta(par, n = 50), hsbeta(par, x))
+#'
+#' @export
+fibeta <- function(par, n = 1) {
+  if (!is.numeric(par) || length(par) != 2L) {
+    stop("'par' must be a numeric vector of length 2")
+  }
+  if (!is.numeric(n) || length(n) != 1L || is.na(n) || !is.finite(n) || n <= 0) {
+    stop("'n' must be a single positive finite number")
+  }
+
+  .Call("_gkwdist_fibeta",
+    as.numeric(par),
+    as.double(n),
+    PACKAGE = "gkwdist"
+  )
+}
