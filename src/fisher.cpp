@@ -477,7 +477,15 @@ inline void mc_fisher_core(double gamma, double delta, double lambda,
 
   // I_dl = -(gamma / lambda) * (psi(gamma + 1 + delta) - psi(gamma + 1)) / delta
   double I_dl;
-  if (delta < 1.0e-4 * a) {
+  if (a >= 1.0e6) {
+    // Asymptotic divided difference; the Taylor branch below would need
+    // psi''(a) and higher, which underflow for very large a.
+    const double r  = delta / a;
+    const double ad = a + delta;
+    const double ratio_dl = ((r > 0.0) ? (std::log1p(r) / r) : 1.0) / a +
+      (0.5 + (1.0 / a + 1.0 / ad) / 12.0) / a / ad;
+    I_dl = -(gamma * ratio_dl) / lambda;
+  } else if (delta < 1.0e-4 * a) {
     const double p1 = R::trigamma(a);
     const double p2 = R::psigamma(a, 2);
     const double p3 = R::psigamma(a, 3);
@@ -667,6 +675,8 @@ Rcpp::NumericMatrix fiekw(const Rcpp::NumericVector& par, double n = 1.0) {
     const double log_v      = log_v_beta * inv_b;
     const double log_x_a    = gkw_log1mexp_pow(log_w, log_v_beta, log_v, inv_b);
     const double log_x      = log_x_a * inv_a;
+    const bool   deep       = log_w < LOG_W_DEEP;
+    const double log_xa_w   = gkw_log_xa_over_w(log_w, log_x_a, inv_b);
 
     double s_a = inv_a + log_x;
     if (bm1 != 0.0) {
@@ -675,13 +685,16 @@ Rcpp::NumericMatrix fiekw(const Rcpp::NumericVector& par, double n = 1.0) {
     }
     if (lm1 != 0.0) {
       const double Q = -(beta * inv_a) *
-        gkw_mul_small_log(log_x_a, log_v, log_x_a + bm1 * log_v - log_w);
+        gkw_mul_small_log(log_x_a, log_v, log_xa_w + bm1 * log_v);
       s_a -= lm1 * Q;
     }
 
     double s_b = inv_b + log_v;
     if (lm1 != 0.0) {
-      const double R = -gkw_mul_small_log(log_v, log_x_a, log_v_beta - log_w);
+      // -log(v) / w = 1 / beta in the deep lower tail
+      const double R = deep
+        ? inv_b
+        : -gkw_mul_small_log(log_v, log_x_a, log_v_beta - log_w);
       s_b += lm1 * R;
     }
 
@@ -742,6 +755,8 @@ Rcpp::NumericMatrix fibkw(const Rcpp::NumericVector& par, double n = 1.0) {
     const double log_v   = log_v_beta * inv_b;
     const double log_x_a = gkw_log1mexp_pow(log_w, log_v_beta, log_v, inv_b);
     const double log_x   = log_x_a * inv_a;
+    const bool   deep       = log_w < LOG_W_DEEP;
+    const double log_xa_w   = gkw_log_xa_over_w(log_w, log_x_a, inv_b);
 
     double s_a = inv_a + log_x;
     if (bdp1m1 != 0.0) {
@@ -750,13 +765,16 @@ Rcpp::NumericMatrix fibkw(const Rcpp::NumericVector& par, double n = 1.0) {
     }
     if (gm1 != 0.0) {
       const double Q = -(beta * inv_a) *
-        gkw_mul_small_log(log_x_a, log_v, log_x_a + bm1 * log_v - log_w);
+        gkw_mul_small_log(log_x_a, log_v, log_xa_w + bm1 * log_v);
       s_a -= gm1 * Q;
     }
 
     double s_b = inv_b + dp1 * log_v;
     if (gm1 != 0.0) {
-      const double R = -gkw_mul_small_log(log_v, log_x_a, log_v_beta - log_w);
+      // -log(v) / w = 1 / beta in the deep lower tail
+      const double R = deep
+        ? inv_b
+        : -gkw_mul_small_log(log_v, log_x_a, log_v_beta - log_w);
       s_b += gm1 * R;
     }
 
@@ -817,6 +835,8 @@ Rcpp::NumericMatrix fikkw(const Rcpp::NumericVector& par, double n = 1.0) {
     const double log_v      = log_v_beta * inv_b;
     const double log_x_a    = gkw_log1mexp_pow(log_w, log_v_beta, log_v, inv_b);
     const double log_x      = log_x_a * inv_a;
+    const bool   deep       = log_w < LOG_W_DEEP;
+    const double log_xa_w   = gkw_log_xa_over_w(log_w, log_x_a, inv_b);
 
     double s_a = inv_a + log_x;
     if (bm1 != 0.0) {
@@ -825,24 +845,29 @@ Rcpp::NumericMatrix fikkw(const Rcpp::NumericVector& par, double n = 1.0) {
     }
     if (lm1 != 0.0) {
       const double Q = -(beta * inv_a) *
-        gkw_mul_small_log(log_x_a, log_v, log_x_a + bm1 * log_v - log_w);
+        gkw_mul_small_log(log_x_a, log_v, log_xa_w + bm1 * log_v);
       s_a -= lm1 * Q;
     }
     if (delta != 0.0) {
       const double U_pos = -(lambda * beta * inv_a) *
         gkw_mul_small_log(log_x_a, log_v,
-                          log_x_a + bm1 * log_v + lm1 * log_w - log_z);
+                          log_xa_w + bm1 * log_v + log_w_lam - log_z);
       s_a += delta * U_pos;
     }
 
     double s_b = inv_b + log_v;
     if (lm1 != 0.0) {
-      const double R = -gkw_mul_small_log(log_v, log_x_a, log_v_beta - log_w);
+      // -log(v) / w = 1 / beta in the deep lower tail
+      const double R = deep
+        ? inv_b
+        : -gkw_mul_small_log(log_v, log_x_a, log_v_beta - log_w);
       s_b += lm1 * R;
     }
     if (delta != 0.0) {
-      const double V = -lambda *
-        gkw_mul_small_log(log_v, log_x_a, log_v_beta + lm1 * log_w - log_z);
+      const double V = deep
+        ? (lambda * inv_b * std::exp(log_w_lam - log_z))
+        : (-lambda * gkw_mul_small_log(log_v, log_x_a,
+                                       log_v_beta + lm1 * log_w - log_z));
       s_b -= delta * V;
     }
 
@@ -914,6 +939,8 @@ Rcpp::NumericMatrix figkw(const Rcpp::NumericVector& par, double n = 1.0) {
     const double log_v      = log_v_beta * inv_b;
     const double log_x_a    = gkw_log1mexp_pow(log_w, log_v_beta, log_v, inv_b);
     const double log_x      = log_x_a * inv_a;
+    const bool   deep       = log_w < LOG_W_DEEP;
+    const double log_xa_w   = gkw_log_xa_over_w(log_w, log_x_a, inv_b);
 
     double s_a = inv_a + log_x;
     if (bm1 != 0.0) {
@@ -922,24 +949,29 @@ Rcpp::NumericMatrix figkw(const Rcpp::NumericVector& par, double n = 1.0) {
     }
     if (glm1 != 0.0) {
       const double Q = -(beta * inv_a) *
-        gkw_mul_small_log(log_x_a, log_v, log_x_a + bm1 * log_v - log_w);
+        gkw_mul_small_log(log_x_a, log_v, log_xa_w + bm1 * log_v);
       s_a -= glm1 * Q;
     }
     if (delta != 0.0) {
       const double U_pos = -(lambda * beta * inv_a) *
         gkw_mul_small_log(log_x_a, log_v,
-                          log_x_a + bm1 * log_v + lm1 * log_w - log_z);
+                          log_xa_w + bm1 * log_v + log_w_lam - log_z);
       s_a += delta * U_pos;
     }
 
     double s_b = inv_b + log_v;
     if (glm1 != 0.0) {
-      const double R = -gkw_mul_small_log(log_v, log_x_a, log_v_beta - log_w);
+      // -log(v) / w = 1 / beta in the deep lower tail
+      const double R = deep
+        ? inv_b
+        : -gkw_mul_small_log(log_v, log_x_a, log_v_beta - log_w);
       s_b += glm1 * R;
     }
     if (delta != 0.0) {
-      const double V = -lambda *
-        gkw_mul_small_log(log_v, log_x_a, log_v_beta + lm1 * log_w - log_z);
+      const double V = deep
+        ? (lambda * inv_b * std::exp(log_w_lam - log_z))
+        : (-lambda * gkw_mul_small_log(log_v, log_x_a,
+                                       log_v_beta + lm1 * log_w - log_z));
       s_b -= delta * V;
     }
 

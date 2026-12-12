@@ -1,3 +1,25 @@
+# gkwdist (development version)
+
+## New features
+
+* `figkw()`, `fibkw()`, `fikkw()`, `fiekw()`, `fimc()`, `fikw()`, and `fibeta()`
+  return the expected Fisher information matrix for `n` observations (#44).
+* `dist_gkw()`, `dist_bkw()`, `dist_kkw()`, `dist_ekw()`, `dist_mc()`,
+  `dist_kw()`, and `dist_beta_()` create `distributional` objects, with density,
+  CDF, quantile, random generation, mean, and variance methods (#45). The
+  `distributional` package is suggested, not required.
+
+## Bug fixes
+
+* `pbeta_()`, `pgkw()`, `pbkw()`, and `pmc()` with `log.p = TRUE` keep full
+  accuracy for subnormal arguments when both Beta shapes are at least 100, and
+  in the deep upper tail for very large `delta`.
+* `hsgkw()` and `hskkw()` are accurate when `x^alpha` underflows and `beta` or
+  `lambda` is small.
+* `d*()`, `p*()`, and `q*()` take `dim`, `names`, and `ts` attributes from the
+  first argument as long as the result, as base R does. `dkw(0.5, c(a = 1), 2)`
+  no longer returns a named value.
+
 # gkwdist 1.1.8
 
 ## Numerical Precision & Bug Fixes
