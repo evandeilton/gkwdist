@@ -76,6 +76,10 @@ family and its seven nested sub-models for bounded continuous data.
 <li>Seven nested distributions under one naming rule: prefix + family code.</li>
 <li>
 <code>ll*</code>, <code>gr*</code> and <code>hs*</code> drop straight into <code><a href="https://rdrr.io/r/stats/optim.html" class="external-link">stats::optim</a></code> — one pass over the data, substantially faster than numerical (Richardson) differentiation.</li>
+<li>
+<code>fi*</code> returns the expected Fisher information matrix of each family.</li>
+<li>
+<code>dist_*</code> builds objects for the <a href="https://pkg.mitchelloharawild.com/distributional/" class="external-link">distributional</a> package.</li>
 <li>Numerically stable in log space for observations near the boundaries, and the densities carry the limiting value at <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">x = 0</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">x = 1</annotation></semantics></math> as base R does.</li>
 </ul>
 </div>
@@ -199,6 +203,7 @@ family and its seven nested sub-models for bounded continuous data.
 </table>
 <p><strong>Note:</strong> Uniform is the degenerate 0-parameter case <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mi>β</mi><mo>=</mo><mi>γ</mi><mo>=</mo><mi>λ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\alpha = \beta = \gamma = \lambda = 1</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>δ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\delta = 0</annotation></semantics></math>. It has no dedicated functions in this package; use base R’s <code>dunif</code>, <code>punif</code>, <code>qunif</code>, <code>runif</code>, or call the GKw functions directly, e.g. <code>dgkw(x, 1, 1, 1, 0, 1)</code>.</p>
 <p><code>d*</code>, <code>p*</code>, <code>q*</code> and <code>r*</code> follow the base R convention. <code>ll*</code>, <code>gr*</code> and <code>hs*</code> take <code>(par, data)</code> and return the <strong>negative</strong> log-likelihood, score and Hessian, so they minimize directly under <code><a href="https://rdrr.io/r/stats/optim.html" class="external-link">optim()</a></code> and <code>hs*()</code> at the estimate <em>is</em> the observed information.</p>
+<p>Each family also has <code>fi*(par, n)</code>, the expected Fisher information (<code>figkw</code>, <code>fibkw</code>, <code>fikkw</code>, <code>fiekw</code>, <code>fimc</code>, <code>fikw</code>, <code>fibeta</code>), and a <code>dist_*</code> constructor for the <code>distributional</code> package (<code>dist_gkw</code>, <code>dist_bkw</code>, <code>dist_kkw</code>, <code>dist_ekw</code>, <code>dist_mc</code>, <code>dist_kw</code>, <code>dist_beta_</code>).</p>
 <p>Note the one irregular name: the Beta <code>d</code>/<code>p</code>/<code>q</code>/<code>r</code> functions keep a trailing underscore so they do not mask <code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">stats::dbeta</a></code>, while the likelihood trio and <code>gkwgetstartvalues(..., family = "beta")</code> use <code>beta</code> without an underscore (<code>llbeta</code>, <code>grbeta</code>, <code>hsbeta</code>).</p>
 </div>
 </div>
@@ -233,6 +238,13 @@ family and its seven nested sub-models for bounded continuous data.
 <span><span class="va">est</span> <span class="op">&lt;-</span> <span class="va">fit</span><span class="op">$</span><span class="va">par</span></span>
 <span><span class="va">se</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/solve.html" class="external-link">solve</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">hessian</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>Estimate <span class="op">=</span> <span class="va">est</span>, Lower <span class="op">=</span> <span class="va">est</span> <span class="op">-</span> <span class="fl">1.96</span> <span class="op">*</span> <span class="va">se</span>, Upper <span class="op">=</span> <span class="va">est</span> <span class="op">+</span> <span class="fl">1.96</span> <span class="op">*</span> <span class="va">se</span><span class="op">)</span></span></code></pre></div>
+<p>Expected Fisher information, and a <code>distributional</code> object (requires the suggested package <code>distributional</code>):</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="reference/fikw.html">fikw</a></span><span class="op">(</span><span class="va">est</span>, n <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">data</span><span class="op">)</span><span class="op">)</span>     <span class="co"># expected information at the estimate</span></span>
+<span></span>
+<span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dist_gkw.html">dist_kw</a></span><span class="op">(</span><span class="va">est</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>, <span class="va">est</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">d</span><span class="op">)</span></span>
+<span><span class="fu">distributional</span><span class="fu">::</span><span class="fu"><a href="https://pkg.mitchelloharawild.com/distributional/reference/variance.html" class="external-link">variance</a></span><span class="op">(</span><span class="va">d</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="reference/gkwgetstartvalues.html">gkwgetstartvalues()</a></code> returns a named vector already in the order that family’s <code>ll*</code> expects — which differs between families, and is worth checking on the cheat sheet before writing <code>par</code> by hand.</p>
 </div>
 <div class="section level2">
@@ -267,7 +279,7 @@ family and its seven nested sub-models for bounded continuous data.
 <div class="section level2">
 <h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>
 </h2>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/citation.html" class="external-link">citation</a></span><span class="op">(</span><span class="st">"gkwdist"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">

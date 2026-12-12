@@ -1,5 +1,50 @@
 # Changelog
 
+## gkwdist (development version)
+
+### New features
+
+- [`figkw()`](https://evandeilton.github.io/gkwdist/reference/figkw.md),
+  [`fibkw()`](https://evandeilton.github.io/gkwdist/reference/fibkw.md),
+  [`fikkw()`](https://evandeilton.github.io/gkwdist/reference/fikkw.md),
+  [`fiekw()`](https://evandeilton.github.io/gkwdist/reference/fiekw.md),
+  [`fimc()`](https://evandeilton.github.io/gkwdist/reference/fimc.md),
+  [`fikw()`](https://evandeilton.github.io/gkwdist/reference/fikw.md),
+  and
+  [`fibeta()`](https://evandeilton.github.io/gkwdist/reference/fibeta.md)
+  return the expected Fisher information matrix for `n` observations
+  ([\#44](https://github.com/evandeilton/gkwdist/issues/44)).
+- [`dist_gkw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md),
+  [`dist_bkw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md),
+  [`dist_kkw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md),
+  [`dist_ekw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md),
+  [`dist_mc()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md),
+  [`dist_kw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md),
+  and
+  [`dist_beta_()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  create `distributional` objects, with density, CDF, quantile, random
+  generation, mean, and variance methods
+  ([\#45](https://github.com/evandeilton/gkwdist/issues/45)). The
+  `distributional` package is suggested, not required.
+
+### Bug fixes
+
+- [`pbeta_()`](https://evandeilton.github.io/gkwdist/reference/pbeta_.md),
+  [`pgkw()`](https://evandeilton.github.io/gkwdist/reference/pgkw.md),
+  [`pbkw()`](https://evandeilton.github.io/gkwdist/reference/pbkw.md),
+  and [`pmc()`](https://evandeilton.github.io/gkwdist/reference/pmc.md)
+  with `log.p = TRUE` keep full accuracy for subnormal arguments when
+  both Beta shapes are at least 100, and in the deep upper tail for very
+  large `delta`.
+- [`hsgkw()`](https://evandeilton.github.io/gkwdist/reference/hsgkw.md)
+  and
+  [`hskkw()`](https://evandeilton.github.io/gkwdist/reference/hskkw.md)
+  are accurate when `x^alpha` underflows and `beta` or `lambda` is
+  small.
+- `d*()`, `p*()`, and `q*()` take `dim`, `names`, and `ts` attributes
+  from the first argument as long as the result, as base R does.
+  `dkw(0.5, c(a = 1), 2)` no longer returns a named value.
+
 ## gkwdist 1.1.8
 
 ### Numerical Precision & Bug Fixes

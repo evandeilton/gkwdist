@@ -21,6 +21,10 @@ in C++ via RcppArmadillo.
   [`stats::optim`](https://rdrr.io/r/stats/optim.html) — one pass over
   the data, substantially faster than numerical (Richardson)
   differentiation.
+- `fi*` returns the expected Fisher information matrix of each family.
+- `dist_*` builds objects for the
+  [distributional](https://pkg.mitchelloharawild.com/distributional/)
+  package.
 - Numerically stable in log space for observations near the boundaries,
   and the densities carry the limiting value at $`x = 0`$ and $`x = 1`$
   as base R does.
@@ -104,6 +108,11 @@ score and Hessian, so they minimize directly under
 [`optim()`](https://rdrr.io/r/stats/optim.html) and `hs*()` at the
 estimate *is* the observed information.
 
+Each family also has `fi*(par, n)`, the expected Fisher information
+(`figkw`, `fibkw`, `fikkw`, `fiekw`, `fimc`, `fikw`, `fibeta`), and a
+`dist_*` constructor for the `distributional` package (`dist_gkw`,
+`dist_bkw`, `dist_kkw`, `dist_ekw`, `dist_mc`, `dist_kw`, `dist_beta_`).
+
 Note the one irregular name: the Beta `d`/`p`/`q`/`r` functions keep a
 trailing underscore so they do not mask
 [`stats::dbeta`](https://rdrr.io/r/stats/Beta.html), while the
@@ -146,6 +155,18 @@ fit <- optim(
 est <- fit$par
 se  <- sqrt(diag(solve(fit$hessian)))
 cbind(Estimate = est, Lower = est - 1.96 * se, Upper = est + 1.96 * se)
+```
+
+Expected Fisher information, and a `distributional` object (requires the
+suggested package `distributional`):
+
+``` r
+
+fikw(est, n = length(data))     # expected information at the estimate
+
+d <- dist_kw(est[1], est[2])
+mean(d)
+distributional::variance(d)
 ```
 
 [`gkwgetstartvalues()`](https://evandeilton.github.io/gkwdist/reference/gkwgetstartvalues.md)

@@ -44,6 +44,25 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="gkwdist-development-version">gkwdist (development version)<a class="anchor" aria-label="anchor" href="#gkwdist-development-version"></a></h2>
+<div class="section level3">
+<h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/figkw.html">figkw()</a></code>, <code><a href="../reference/fibkw.html">fibkw()</a></code>, <code><a href="../reference/fikkw.html">fikkw()</a></code>, <code><a href="../reference/fiekw.html">fiekw()</a></code>, <code><a href="../reference/fimc.html">fimc()</a></code>, <code><a href="../reference/fikw.html">fikw()</a></code>, and <code><a href="../reference/fibeta.html">fibeta()</a></code> return the expected Fisher information matrix for <code>n</code> observations (<a href="https://github.com/evandeilton/gkwdist/issues/44" class="external-link">#44</a>).</li>
+<li>
+<code><a href="../reference/dist_gkw.html">dist_gkw()</a></code>, <code><a href="../reference/dist_gkw.html">dist_bkw()</a></code>, <code><a href="../reference/dist_gkw.html">dist_kkw()</a></code>, <code><a href="../reference/dist_gkw.html">dist_ekw()</a></code>, <code><a href="../reference/dist_gkw.html">dist_mc()</a></code>, <code><a href="../reference/dist_gkw.html">dist_kw()</a></code>, and <code><a href="../reference/dist_gkw.html">dist_beta_()</a></code> create <code>distributional</code> objects, with density, CDF, quantile, random generation, mean, and variance methods (<a href="https://github.com/evandeilton/gkwdist/issues/45" class="external-link">#45</a>). The <code>distributional</code> package is suggested, not required.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/pbeta_.html">pbeta_()</a></code>, <code><a href="../reference/pgkw.html">pgkw()</a></code>, <code><a href="../reference/pbkw.html">pbkw()</a></code>, and <code><a href="../reference/pmc.html">pmc()</a></code> with <code>log.p = TRUE</code> keep full accuracy for subnormal arguments when both Beta shapes are at least 100, and in the deep upper tail for very large <code>delta</code>.</li>
+<li>
+<code><a href="../reference/hsgkw.html">hsgkw()</a></code> and <code><a href="../reference/hskkw.html">hskkw()</a></code> are accurate when <code>x^alpha</code> underflows and <code>beta</code> or <code>lambda</code> is small.</li>
+<li>
+<code>d*()</code>, <code>p*()</code>, and <code>q*()</code> take <code>dim</code>, <code>names</code>, and <code>ts</code> attributes from the first argument as long as the result, as base R does. <code>dkw(0.5, c(a = 1), 2)</code> no longer returns a named value.</li>
+</ul></div>
+</div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.8" id="gkwdist-118">gkwdist 1.1.8<a class="anchor" aria-label="anchor" href="#gkwdist-118"></a></h2>
 <div class="section level3">
 <h3 id="numerical-precision--bug-fixes-1-1-8">Numerical Precision &amp; Bug Fixes<a class="anchor" aria-label="anchor" href="#numerical-precision--bug-fixes-1-1-8"></a></h3>

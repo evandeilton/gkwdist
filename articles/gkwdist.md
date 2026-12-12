@@ -739,7 +739,7 @@ sessionInfo()
 #>  [5] xfun_0.63         magrittr_2.0.5    cachem_1.1.0      knitr_1.52       
 #>  [9] htmltools_0.5.9   rmarkdown_2.32    lifecycle_1.0.5   cli_3.6.6        
 #> [13] sass_0.5.0        pkgdown_2.2.1     textshaping_1.1.0 jquerylib_0.1.4  
-#> [17] systemfonts_1.3.5 compiler_4.6.2    tools_4.6.2       ragg_1.6.0       
+#> [17] systemfonts_1.3.6 compiler_4.6.2    tools_4.6.2       ragg_1.6.0       
 #> [21] bslib_0.12.0      evaluate_1.0.5    Rcpp_1.1.2        yaml_2.3.12      
 #> [25] otel_0.3.0        jsonlite_2.0.0    rlang_1.3.0       fs_2.1.0
 ```
