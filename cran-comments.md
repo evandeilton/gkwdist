@@ -1,7 +1,9 @@
 ## Submission
 
-Patch release, 1.1.7 -> 1.1.8. The API is unchanged. All changes since the
-CRAN version are listed in NEWS.md (section 1.1.8).
+Update from 1.1.7. Existing functions keep their signatures. Fourteen functions
+are added: `fi*()` (expected Fisher information) and `dist_*()` (constructors for
+the suggested package `distributional`), one of each per family. All changes
+since the CRAN version are listed in NEWS.md.
 
 This release fixes numerical, contract, and documentation issues across all
 seven distribution families:
@@ -33,5 +35,5 @@ seven distribution families:
 
 ## Reverse dependencies
 
-One reverse dependency, gkwreg (same maintainer): compatible with 1.1.8
-(unchanged public signatures and return contracts).
+One reverse dependency, gkwreg (same maintainer): it uses only existing
+functions, whose signatures are unchanged.

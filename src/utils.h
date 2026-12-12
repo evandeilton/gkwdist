@@ -339,8 +339,9 @@ inline double gkw_pbeta(double x, double a, double b, bool lower_tail, bool log_
 
   // TOMS-708's basym evaluates min(aa, bb) >= 100 directly in log space to full
   // double precision without underflow; R::pbeta only loses deep log tails in
-  // bpser/bgrat when min(aa, bb) < 100.
-  if (aa >= 100.0 && bb >= 100.0) {
+  // bpser/bgrat when min(aa, bb) < 100, or when xx is subnormal.
+  const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
+  if (aa >= 100.0 && bb >= 100.0 && xx >= DBL_MIN_NORMAL) {
     return R::pbeta(x, a, b, lower_tail, log_p);
   }
 
@@ -358,11 +359,13 @@ inline double gkw_pbeta(double x, double a, double b, bool lower_tail, bool log_
     // deviance bd0) so symmetric large parameters do not lose digits by
     // subtracting aa*log(xx) + bb*log(1 - xx) from lbeta(aa, bb). For moderate
     // aa + bb the direct sum avoids an extra rounding step and stays bit-exact.
+    // The density is taken at (x, a, b), equal to (1 - x, b, a), so the upper
+    // tail never sees a rounded 1 - x.
     const double log_xx = lower_tail ? std::log(x) : std::log1p(-x);
     const double log_1m = lower_tail ? std::log1p(-x) : std::log(x);
     double log_prefix;
-    if (aa + bb > 1000.0) {
-      const double log_d = R::dbeta(xx, aa, bb, /*give_log=*/1);
+    if (aa + bb > 1000.0 && xx >= DBL_MIN_NORMAL) {
+      const double log_d = R::dbeta(x, a, b, /*give_log=*/1);
       log_prefix = std::isfinite(log_d)
           ? (log_xx + log_1m - std::log(aa) + log_d)
           : (aa * log_xx + bb * log_1m - std::log(aa) - R::lbeta(aa, bb));
@@ -503,8 +506,9 @@ inline double gkw_one_plus_t_over_1mexp(double t) {
 inline double gkw_phi_1m_cu_over_1m1muc(double log_u, double c, double log_1mc) {
   if (c == 1.0) return 0.0;
   const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
-  // When log_u == 0 (or subnormal so 1 - u <= DBL_MIN), u = 1 and Phi(1, c) = 1 - c.
-  if (log_u >= -DBL_MIN_NORMAL) return 1.0 - c;
+  // log_u == 0 or subnormal: u = 1 to double precision, but (1 - u)^c is not
+  // negligible for small c, so the denominator still comes from log_1mc.
+  if (log_u >= -DBL_MIN_NORMAL) return 1.0 - c / std::exp(log_1mc);
 
   const double u = std::exp(log_u);
   const double log_cu = std::log(c) + log_u;
@@ -643,6 +647,24 @@ inline double gkw_mul_small_log(double log_small, double log_magnitude, double E
   const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
   if (log_small < -DBL_MIN_NORMAL && E < 700.0) return log_small * std::exp(E);
   return -std::exp(gkw_log_neg_log1mexp(log_magnitude, log_small) + E);
+}
+
+// Below this log(w), w < 5e-18 and log(1 - w) = -w to double precision.
+const double LOG_W_DEEP = -40.0;
+
+/**
+ * gkw_log_xa_over_w: log(x^alpha / w) for x^alpha = 1 - (1 - w)^c, c = 1/beta.
+ *
+ * The plain difference log(x^alpha) - log(w) loses |log(w)| * eps, which the
+ * scores then multiply by log(x^alpha). For w below exp(LOG_W_DEEP) the ratio is
+ * c * (1 - exp(-y)) / y with y = c * w, so neither large logarithm enters.
+ */
+inline double gkw_log_xa_over_w(double log_w, double log_x_a, double c) {
+  if (log_w >= LOG_W_DEEP) return log_x_a - log_w;
+  const double log_c = std::log(c);
+  const double y = std::exp(log_c + log_w);
+  if (y < 1.0e-8) return log_c - 0.5 * y;
+  return log_c + std::log(-std::expm1(-y) / y);
 }
 
 /**

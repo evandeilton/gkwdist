@@ -46,32 +46,78 @@
   x
 }
 
-.dist_quantile_mean <- function(qfun, ...) {
-  tryCatch(
+# Integral of (Q(u) - center)^power over u in (0, 1), for power 1 or 2.
+#
+# Evaluated over t = logit(u) with each tail on its own log scale, so that mass
+# confined to a tiny range of u near 0 or 1 is resolved. Q is monotone, hence
+# |Q - center| on a cell is bounded by its endpoints, and cells whose bound is
+# negligible are skipped. The remaining cells share a tolerance relative to the
+# total, because the moments themselves can be far below 1e-10.
+.dist_quantile_moment <- function(qfun, power, center, ...) {
+  x_at <- function(t) {
+    lp <- stats::plogis(-abs(t), log.p = TRUE)
+    lo <- t < 0
+    x <- numeric(length(t))
+    if (any(lo)) {
+      x[lo] <- qfun(lp[lo], ..., lower.tail = TRUE, log.p = TRUE)
+    }
+    if (any(!lo)) {
+      x[!lo] <- qfun(lp[!lo], ..., lower.tail = FALSE, log.p = TRUE)
+    }
+    x
+  }
+  f <- function(t) (x_at(t) - center)^power * stats::dlogis(t)
+
+  # Widen the range only while what lies beyond it can still matter: the mass
+  # past |t| = r is at most exp(-r), and Q stays between 0 and 1 there. The far
+  # tails are avoided otherwise, since R::qbeta is slow and unreliable in them.
+  lo <- hi <- 40
+  repeat {
+    grid <- seq(-lo, hi, by = 1)
+    x <- x_at(grid)
+    g <- abs(x - center)^power
+    total <- sum(g * stats::dlogis(grid))
+    if (!is.finite(total)) return(NA_real_)
+    n <- length(grid)
+    more_lo <- lo < 700 &&
+      max(g[1L], abs(center)^power) * exp(-lo) > 1e-13 * total
+    more_hi <- hi < 700 &&
+      max(g[n], abs(1 - center)^power) * exp(-hi) > 1e-13 * total
+    if (!more_lo && !more_hi) break
+    if (more_lo) lo <- lo + 20
+    if (more_hi) hi <- hi + 20
+  }
+  if (total == 0) return(0)
+
+  nearest <- pmin(abs(grid[-n]), abs(grid[-1L]))
+  bound <- pmax(g[-n], g[-1L]) * stats::dlogis(nearest)
+  keep <- which(bound > 1e-14 * total)
+
+  # Rounding in Q limits the attainable accuracy of a concentrated variance
+  noise <- if (power == 2) {
+    10 * .Machine$double.eps * max(abs(x)) / sqrt(total)
+  } else {
+    0
+  }
+  rel_tol <- min(1e-3, max(1e-10, noise))
+  sum(vapply(keep, function(i) {
     stats::integrate(
-      function(u) qfun(u, ...),
-      lower = 0, upper = 1,
-      rel.tol = 1e-10, subdivisions = 200L
-    )$value,
-    error = function(e) NA_real_
-  )
+      f, grid[i], grid[i + 1L],
+      rel.tol = rel_tol, abs.tol = 1e-2 * rel_tol * total,
+      subdivisions = 200L, stop.on.error = FALSE
+    )$value
+  }, numeric(1)))
+}
+
+.dist_quantile_mean <- function(qfun, ...) {
+  .dist_quantile_moment(qfun, power = 1, center = 0, ...)
 }
 
 .dist_quantile_var <- function(qfun, mu, ...) {
   if (is.na(mu)) {
     return(NA_real_)
   }
-  tryCatch(
-    max(
-      0,
-      stats::integrate(
-        function(u) (qfun(u, ...) - mu)^2,
-        lower = 0, upper = 1,
-        rel.tol = 1e-10, subdivisions = 200L
-      )$value
-    ),
-    error = function(e) NA_real_
-  )
+  .dist_quantile_moment(qfun, power = 2, center = mu, ...)
 }
 
 
@@ -629,7 +675,8 @@ covariance.dist_mc <- function(x, ...) {
   m1 <- exp(lbeta(g + 1 / l, d + 1) - lb)
   m2 <- exp(lbeta(g + 2 / l, d + 1) - lb)
   v  <- m2 - m1 * m1
-  if (!is.finite(v) || v < 1e-8 * m1 * m1) {
+  # m2 - m1^2 cancels for concentrated distributions
+  if (!is.finite(v) || v < 1e-4 * m1 * m1) {
     return(.dist_quantile_var(qmc, m1, gamma = g, delta = d, lambda = l))
   }
   max(0, v)
@@ -711,7 +758,8 @@ covariance.dist_kw <- function(x, ...) {
   m1 <- exp(lb + lbeta(1 + 1 / a, b))
   m2 <- exp(lb + lbeta(1 + 2 / a, b))
   v  <- m2 - m1 * m1
-  if (!is.finite(v) || v < 1e-8 * m1 * m1) {
+  # m2 - m1^2 cancels for concentrated distributions
+  if (!is.finite(v) || v < 1e-4 * m1 * m1) {
     return(.dist_quantile_var(qkw, m1, alpha = a, beta = b))
   }
   max(0, v)

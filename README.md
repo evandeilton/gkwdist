@@ -23,6 +23,10 @@ RcppArmadillo.
 - `ll*`, `gr*` and `hs*` drop straight into `stats::optim` — one pass
   over the data, substantially faster than numerical (Richardson)
   differentiation.
+- `fi*` returns the expected Fisher information matrix of each family.
+- `dist_*` builds objects for the
+  [distributional](https://pkg.mitchelloharawild.com/distributional/)
+  package.
 - Numerically stable in log space for observations near the boundaries,
   and the densities carry the limiting value at $x = 0$ and $x = 1$ as
   base R does.
@@ -102,6 +106,11 @@ e.g. `dgkw(x, 1, 1, 1, 0, 1)`.
 score and Hessian, so they minimize directly under `optim()` and `hs*()`
 at the estimate *is* the observed information.
 
+Each family also has `fi*(par, n)`, the expected Fisher information
+(`figkw`, `fibkw`, `fikkw`, `fiekw`, `fimc`, `fikw`, `fibeta`), and a
+`dist_*` constructor for the `distributional` package (`dist_gkw`,
+`dist_bkw`, `dist_kkw`, `dist_ekw`, `dist_mc`, `dist_kw`, `dist_beta_`).
+
 Note the one irregular name: the Beta `d`/`p`/`q`/`r` functions keep a
 trailing underscore so they do not mask `stats::dbeta`, while the
 likelihood trio and `gkwgetstartvalues(..., family = "beta")` use `beta`
@@ -141,6 +150,17 @@ fit <- optim(
 est <- fit$par
 se  <- sqrt(diag(solve(fit$hessian)))
 cbind(Estimate = est, Lower = est - 1.96 * se, Upper = est + 1.96 * se)
+```
+
+Expected Fisher information, and a `distributional` object (requires the
+suggested package `distributional`):
+
+``` r
+fikw(est, n = length(data))     # expected information at the estimate
+
+d <- dist_kw(est[1], est[2])
+mean(d)
+distributional::variance(d)
 ```
 
 `gkwgetstartvalues()` returns a named vector already in the order that
@@ -183,8 +203,8 @@ checking on the cheat sheet before writing `par` by hand.
   [doi:10.1016/j.stamet.2008.04.001](https://doi.org/10.1016/j.stamet.2008.04.001)
 
 - **Lemonte, A. J., Barreto-Souza, W., & Cordeiro, G. M. (2013).** The
-  exponentiated Kumaraswamy distribution and its log-transform. *Brazilian
-  Journal of Probability and Statistics*, 27(1), 31-53.
+  exponentiated Kumaraswamy distribution and its log-transform.
+  *Brazilian Journal of Probability and Statistics*, 27(1), 31-53.
   [doi:10.1214/11-BJPS149](https://doi.org/10.1214/11-BJPS149)
 
 - **Nadarajah, S., Cordeiro, G. M., & Ortega, E. M. M. (2012).** General

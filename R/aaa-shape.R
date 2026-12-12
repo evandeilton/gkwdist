@@ -1,37 +1,31 @@
 # Internal: give a d/p/q result the shape attributes of the matching input.
 #
-# Base R's density, distribution, and quantile functions copy structural
-# attributes (`dim`, `dimnames`, `names`, `tsp` / `ts` class) from the first
-# argument whose length matches the recycled output and carries attributes:
-#   dbeta(matrix(x, 2, 2), 2, 3)         -> keeps dim & dimnames
-#   dbeta(0.5, matrix(1:4, 2, 2), 2)     -> keeps dim from recycled alpha
-#   dbeta(ts(x), 2, 3)                   -> keeps tsp & class = "ts"
-#   dbeta(c(a = .2, b = .5), 2, 3)       -> keeps names
-#
-# When a recycled parameter makes the output longer than an attributed input
-# (and has no attributes itself), the attributes are dropped, matching base R.
+# Base R's density, distribution, and quantile functions take attributes from
+# the first argument whose length equals that of the recycled output, whether or
+# not it has any:
+#   dbeta(matrix(x, 2, 2), 2, 3)       -> keeps dim & dimnames
+#   dbeta(0.5, matrix(1:4, 2, 2), 2)   -> keeps dim from alpha
+#   dbeta(0.5, c(a = 1), 2)            -> no names: x already has length 1
+#   dbeta(ts(x), 2, 3)                 -> keeps tsp & class = "ts"
+# The same argument is selected here. Only `dim`, `dimnames`, `names`, and
+# `tsp` / `ts` are carried over.
 #
 # @param out The numeric vector returned by the C++ routine.
 # @param x   The first argument of the calling function (x, q, or p).
-# @param ... Optional recycled parameter arguments to inspect if `x` does not
-#   supply attributes at length `length(out)`.
+# @param ... Optional recycled parameter arguments to inspect if `x` is shorter
+#   than `out`.
 # @return `out`, carrying matching structural attributes.
 # @noRd
 .shape_like <- function(out, x, ...) {
   n_out <- length(out)
   src <- NULL
-  if (length(x) == n_out && !is.null(attributes(x))) {
-    src <- x
-  } else if (...length() > 0L) {
-    args <- list(...)
-    for (a in args) {
-      if (length(a) == n_out && !is.null(attributes(a))) {
-        src <- a
-        break
-      }
+  for (a in list(x, ...)) {
+    if (length(a) == n_out) {
+      src <- a
+      break
     }
   }
-  if (is.null(src)) {
+  if (is.null(attributes(src))) {
     return(out)
   }
   d <- attr(src, "dim")
