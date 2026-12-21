@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.8</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.9</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,16 +44,16 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="gkwdist-development-version">gkwdist (development version)<a class="anchor" aria-label="anchor" href="#gkwdist-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.1.9" id="gkwdist-119">gkwdist 1.1.9<a class="anchor" aria-label="anchor" href="#gkwdist-119"></a></h2>
 <div class="section level3">
-<h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
+<h3 id="new-features-1-1-9">New features<a class="anchor" aria-label="anchor" href="#new-features-1-1-9"></a></h3>
 <ul><li>
 <code><a href="../reference/figkw.html">figkw()</a></code>, <code><a href="../reference/fibkw.html">fibkw()</a></code>, <code><a href="../reference/fikkw.html">fikkw()</a></code>, <code><a href="../reference/fiekw.html">fiekw()</a></code>, <code><a href="../reference/fimc.html">fimc()</a></code>, <code><a href="../reference/fikw.html">fikw()</a></code>, and <code><a href="../reference/fibeta.html">fibeta()</a></code> return the expected Fisher information matrix for <code>n</code> observations (<a href="https://github.com/evandeilton/gkwdist/issues/44" class="external-link">#44</a>).</li>
 <li>
 <code><a href="../reference/dist_gkw.html">dist_gkw()</a></code>, <code><a href="../reference/dist_gkw.html">dist_bkw()</a></code>, <code><a href="../reference/dist_gkw.html">dist_kkw()</a></code>, <code><a href="../reference/dist_gkw.html">dist_ekw()</a></code>, <code><a href="../reference/dist_gkw.html">dist_mc()</a></code>, <code><a href="../reference/dist_gkw.html">dist_kw()</a></code>, and <code><a href="../reference/dist_gkw.html">dist_beta_()</a></code> create <code>distributional</code> objects, with density, CDF, quantile, random generation, mean, and variance methods (<a href="https://github.com/evandeilton/gkwdist/issues/45" class="external-link">#45</a>). The <code>distributional</code> package is suggested, not required.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<h3 id="bug-fixes-1-1-9">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-1-1-9"></a></h3>
 <ul><li>
 <code><a href="../reference/rbkw.html">rbkw()</a></code>, <code><a href="../reference/rgkw.html">rgkw()</a></code>, and <code><a href="../reference/rmc.html">rmc()</a></code> no longer return a single repeated value when <code>gamma</code> is very small (below about 0.1, or higher for very large <code>delta</code>); the Beta draw is made in log space, so variates are exact wherever they are representable, as with very large <code>alpha</code> or <code>lambda</code>. Output is otherwise unchanged.</li>
 <li>
