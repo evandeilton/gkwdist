@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,9 +44,9 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="gkwdist-development-version">gkwdist (development version)<a class="anchor" aria-label="anchor" href="#gkwdist-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.1.10" id="gkwdist-1110">gkwdist 1.1.10<a class="anchor" aria-label="anchor" href="#gkwdist-1110"></a></h2>
 <div class="section level3">
-<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<h3 id="bug-fixes-1-1-10">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-1-1-10"></a></h3>
 <ul><li>
 <code><a href="../reference/pgkw.html">pgkw()</a></code>, <code><a href="../reference/pbkw.html">pbkw()</a></code>, and <code><a href="../reference/pmc.html">pmc()</a></code> with <code>lower.tail = TRUE</code> are correct when <code>gamma</code> is large. The CDF depends on <code>1 - z</code>, where <code>z</code> is the argument of the Beta kernel, and it is now taken through the reflected kernel in both tails; the lower tail returned 1 where the true value is 0 or ordinary (for example 0.0047 at <code>gamma = 7.3e54</code>), and differed from <code>1 - upper</code> by up to <code>4e-11</code> from <code>gamma</code> near <code>1e4</code>.</li>
 <li>
@@ -73,6 +73,12 @@
 <li>
 <code><a href="../reference/qbeta_.html">qbeta_()</a></code>, <code><a href="../reference/qmc.html">qmc()</a></code>, <code><a href="../reference/qbkw.html">qbkw()</a></code>, and <code><a href="../reference/qgkw.html">qgkw()</a></code> no longer pass on <code>bpser</code> warnings from <code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">qbeta()</a></code> for upper-tail roots between <code>exp(-450)</code> and <code>exp(-50)</code> with one shape under 100 and the other at least <code>1e4</code>, and the log of a CDF tail next to 1 no longer warns when its complement underflows.</li>
 <li>The deterministic functions no longer create or advance <code>.Random.seed</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="documentation-1-1-10">Documentation<a class="anchor" aria-label="anchor" href="#documentation-1-1-10"></a></h3>
+<ul><li>
+<code><a href="../reference/gkwdist-package.html">?gkwdist</a></code> and the introductory vignette describe the modality of the family as measured: two interior modes are uncommon, not absent. A sweep of 200,000 parameter vectors found two, and <code>dgkw(x, 0.2435, 0.1312, 31.04, 6.819, 0.1516)</code> has a mode next to each boundary with a dip below 40% of either between them.</li>
+<li>The theory vignette states when the likelihood ratio test of BKw against Beta is regular.</li>
 </ul></div>
 </div>
     <div class="section level2">

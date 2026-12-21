@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.9</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.10</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -99,8 +99,10 @@ quantile, and random generation</li>
 <strong>Analytical derivatives</strong>: log-likelihood, gradient,
 and Hessian for efficient inference</li>
 <li>
-<strong>High performance</strong>: analytical score and Hessian
-roughly 9× and 38× faster than numerical differentiation</li>
+<strong>High performance</strong>: analytical score and Hessian for
+GKw at n = 20,000, roughly 28× and 54× faster than
+<code>numDeriv</code>
+</li>
 <li>
 <strong>No external dependencies</strong>: Uses only base R
 functions in examples</li>
@@ -849,17 +851,24 @@ uncertainty of parameter estimates.</p>
 </tr>
 </tbody>
 </table>
-<p>The family does not appear to reach bimodality. Across roughly
-330,000 parameter vectors spanning
+<p>Two interior modes are possible but uncommon. Among 200,000 parameter
+vectors spanning
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>3</mn></mrow></msup><mo>,</mo><mn>300</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(10^{-3}, 300)</annotation></semantics></math>
-in each of the five parameters, no density with two interior modes was
-found: every shape was monotone, unimodal or U-shaped. A second peak
-arises only as a divergence at
+in each of the five parameters, two had them, and about 2% combined one
+interior mode with a divergence at
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">x = 0</annotation></semantics></math>
 or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">x = 1</annotation></semantics></math>,
-never as a second interior hump. Data with two separated interior modes
-calls for a mixture rather than a larger member of this family.</p>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">x = 1</annotation></semantics></math>.
+The two-mode densities found have their modes next to the boundaries. At
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>α</mi><mo>,</mo><mi>β</mi><mo>,</mo><mi>γ</mi><mo>,</mo><mi>δ</mi><mo>,</mo><mi>λ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mn>0.2435</mn><mo>,</mo><mn>0.1312</mn><mo>,</mo><mn>31.04</mn><mo>,</mo><mn>6.819</mn><mo>,</mo><mn>0.1516</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(\alpha, \beta, \gamma, \delta, \lambda) = (0.2435, 0.1312, 31.04, 6.819, 0.1516)</annotation></semantics></math>
+the modes lie within
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>5</mn></mrow></msup><annotation encoding="application/x-tex">10^{-5}</annotation></semantics></math>
+of 0 and 1 and the density falls below 40% of either in between; at
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>0.27722</mn><mo>,</mo><mn>0.09276</mn><mo>,</mo><mn>81.78</mn><mo>,</mo><mn>10.055</mn><mo>,</mo><mn>0.06573</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(0.27722, 0.09276, 81.78, 10.055, 0.06573)</annotation></semantics></math>
+they lie near 0.0016 and 0.997 and the density dips by about 18%. No
+density with two well-separated modes away from the boundaries was
+found; such data call for a mixture rather than a larger member of this
+family.</p>
 </div>
 <div class="section level3">
 <h3 id="model-selection-workflow">Model Selection Workflow<a class="anchor" aria-label="anchor" href="#model-selection-workflow"></a>
@@ -950,7 +959,7 @@ for double-bounded random processes.” <em>Journal of Hydrology</em>,
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] gkwdist_1.1.9</span></span>
+<span><span class="co">#&gt; [1] gkwdist_1.1.10</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
 <span><span class="co">#&gt;  [1] digest_0.6.39     desc_1.4.3        R6_2.6.1          fastmap_1.2.0    </span></span>

@@ -15,8 +15,8 @@ improvements over pure R implementations.
   random generation
 - **Analytical derivatives**: log-likelihood, gradient, and Hessian for
   efficient inference
-- **High performance**: analytical score and Hessian roughly 9× and 38×
-  faster than numerical differentiation
+- **High performance**: analytical score and Hessian for GKw at n =
+  20,000, roughly 28× and 54× faster than `numDeriv`
 - **No external dependencies**: Uses only base R functions in examples
 
 ``` r
@@ -659,13 +659,18 @@ grid(col = "gray90")
 | J-shaped (monotonic) | Kumaraswamy or Beta | 2 |
 | Unknown shape | Start with Kw and work up the nested models to GKw | 2-5 |
 
-The family does not appear to reach bimodality. Across roughly 330,000
-parameter vectors spanning $`(10^{-3}, 300)`$ in each of the five
-parameters, no density with two interior modes was found: every shape
-was monotone, unimodal or U-shaped. A second peak arises only as a
-divergence at $`x = 0`$ or $`x = 1`$, never as a second interior hump.
-Data with two separated interior modes calls for a mixture rather than a
-larger member of this family.
+Two interior modes are possible but uncommon. Among 200,000 parameter
+vectors spanning $`(10^{-3}, 300)`$ in each of the five parameters, two
+had them, and about 2% combined one interior mode with a divergence at
+$`x = 0`$ or $`x = 1`$. The two-mode densities found have their modes
+next to the boundaries. At
+$`(\alpha, \beta, \gamma, \delta, \lambda) = (0.2435, 0.1312, 31.04, 6.819, 0.1516)`$
+the modes lie within $`10^{-5}`$ of 0 and 1 and the density falls below
+40% of either in between; at
+$`(0.27722, 0.09276, 81.78, 10.055, 0.06573)`$ they lie near 0.0016 and
+0.997 and the density dips by about 18%. No density with two
+well-separated modes away from the boundaries was found; such data call
+for a mixture rather than a larger member of this family.
 
 ### Model Selection Workflow
 
@@ -732,7 +737,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] gkwdist_1.1.9
+#> [1] gkwdist_1.1.10
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] digest_0.6.39     desc_1.4.3        R6_2.6.1          fastmap_1.2.0    
