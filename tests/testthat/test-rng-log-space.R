@@ -42,8 +42,9 @@ test_that("generators stay inside the open support", {
 })
 
 test_that("rbkw reproduces the closed-form inversion of its own draw", {
-  # The underlying Beta draws can be replayed with the same seed.
-  for (par in list(c(2, 3, 0.02, 0), c(2, 3, 1.5, 2), c(0.5, 0.5, 0.5, 0))) {
+  # The underlying Beta draws can be replayed with the same seed. gamma stays
+  # above 0.1, where the draw is stats::rbeta() (smaller gamma draws in log space).
+  for (par in list(c(2, 3, 0.2, 0), c(2, 3, 1.5, 2), c(0.5, 0.5, 0.5, 0))) {
     set.seed(5)
     x <- rbkw(20000L, par[1], par[2], par[3], par[4])
     set.seed(5)

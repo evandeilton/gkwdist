@@ -682,20 +682,13 @@ Rcpp::NumericVector rgkw(
       continue;
     }
     
-    // Generate V ~ Beta(gamma, delta+1)
-    double vi = R::rbeta(g, d + 1.0);
+    // V ~ Beta(gamma, delta+1) as log(V) and log(1 - V); for small gamma the
+    // draw is made in log space, since V itself underflows.
+    double vi, log_v, log_1mv;
+    gkw_rbeta_log(g, d + 1.0, vi, log_v, log_1mv);
 
-    // vi is y = [1 - (1 - x^alpha)^beta]^lambda; invert in log space rather
-    // than through 1 - v and 1 - v^(1/beta) in linear arithmetic.
-    // The draw itself is untouched, so the RNG stream is identical to
-    // before; only the inversion that follows it changes.
-    //
-    // gkw_log_inv_link() rather than two bare log1mexp() calls: once
-    // log(vi)/lambda fell below -745 the inner one returned 0 and the draw came
-    // out exactly 0. rgkw(1e5, 40, 2, 0.05, 0.5, 0.1) drew 2,579 zeros, none of
-    // them from R::rbeta, and llgkw() rejected the sample it had just produced.
-    double log_v   = std::log(vi);
-    double log_1mv = std::log1p(-vi);
+    // vi is y = [1 - (1 - x^alpha)^beta]^lambda; invert in log space through
+    // the bridged links, which stay exact when log(vi)/lambda is far below -745.
     double log_w   = log_v / l;
     double log_1mw = gkw_log1mexp_pow(log_1mv, log_v, log_w, 1.0 / l);
     result(i) = std::exp(gkw_log_inv_link_s(log_w, log_1mw, b) / a);
