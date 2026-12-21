@@ -430,11 +430,14 @@ Rcpp::NumericVector pbkw(
     // 1 - z is exp(b*log(v)), the same exponent, at full relative accuracy, and
     // I_z(a,b) = 1 - I_{1-z}(b,a) is exact. Reflecting above the crossover sends
     // the small quantity into pbeta. Below it the direct form already holds the
-    // small quantity, so the lower tail and any upper tail with z <= 1/2 are
-    // untouched. LOG1MEXP_CROSSOVER is -log(2).
+    // small quantity and is used for both tails. LOG1MEXP_CROSSOVER is -log(2).
     //
     // The same reflection serves the lower tail on the log scale, where
-    // R::pbeta(z, ., ., log = TRUE) of a z near 1 rounds log F to exactly 0.
+    // R::pbeta(z, ., ., log = TRUE) of a z near 1 rounds log F to exactly 0,
+    // and on the probability scale, whose value depends on 1 - z: a rounded z
+    // carries an absolute error of 1.1e-16 that the CDF multiplies by its slope
+    // in z, of order gamma. TOMS 708 returns both tails of I_{1-z}(delta+1,
+    // gamma) to full relative accuracy.
     //
     // At the other end z itself underflowed: -expm1(b*log(v)) is only as good as
     // log(v), which is a subnormal or 0 once a*log(q) < -708, and
@@ -444,7 +447,7 @@ Rcpp::NumericVector pbkw(
     const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
     double log_v = gkw_log1mexp(log_x_alpha);
     double log_v_beta = b * log_v;                        // log(1 - z)
-    if ((!lower_tail || log_p) && log_v_beta < LOG1MEXP_CROSSOVER) {
+    if (log_v_beta < LOG1MEXP_CROSSOVER) {
       // 1 - z = exp(log_v_beta) underflows next to x = 1; carried through its
       // logarithm it stays exact (pbkw was -Inf where pkw gives -750).
       res(i) = gkw_pbeta_from_log(log_v_beta, d + 1.0, g, !lower_tail, log_p);
@@ -564,16 +567,17 @@ Rcpp::NumericVector qbkw(
     // R::qbeta saturates the reflected 1 - z at about 1.1e-308, which put
     // qbkw() on a plateau in the deep upper tail on the log scale; below
     // DBL_MIN its logarithm comes from gkw_log_qbeta_tiny() instead.
+    //
+    // The side of 1/2 comes from gkw_qbeta_upper_half(), so R::qbeta is only
+    // asked for a root at most 1/2; z itself is formed only on the lower side.
     const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
-    double z = R::qbeta(pp, g, d + 1.0, lower_tail, log_p);
+    double log_z = R_NegInf;   // set on the lower side, used where 1 - z rounds to 1
     double log_1mz;
-    if (z <= 0.5) {
+    if (!gkw_qbeta_upper_half(pp, g, d + 1.0, lower_tail, log_p)) {
+      const double z = gkw_qbeta_small_root(pp, g, d + 1.0, lower_tail, log_p, log_z);
       log_1mz = std::log1p(-z);
     } else {
-      double omz = R::qbeta(pp, d + 1.0, g, !lower_tail, log_p);
-      log_1mz = (omz >= DBL_MIN_NORMAL)
-        ? std::log(omz)
-        : gkw_log_qbeta_tiny(pp, d + 1.0, g, !lower_tail, log_p);
+      gkw_qbeta_small_root(pp, d + 1.0, g, !lower_tail, log_p, log_1mz);
     }
 
     // Once z < 2.2e-308, log1p(-z) is a subnormal or 0 and
@@ -581,11 +585,7 @@ Rcpp::NumericVector qbkw(
     // the deep lower tail. gkw_log1mexp_pow() bridges that band from log(z),
     // which is formed only there, and through gkw_log_qbeta_tiny() when R::qbeta
     // itself could not hold z.
-    double log_z = R_NegInf;
-    if (!(log_1mz < -DBL_MIN_NORMAL)) {
-      log_z = (z >= DBL_MIN_NORMAL) ? std::log(z)
-                                    : gkw_log_qbeta_tiny(pp, g, d + 1.0, lower_tail, log_p);
-    }
+    if (log_1mz < -DBL_MIN_NORMAL) log_z = R_NegInf;
     res(i) = std::exp(gkw_log1mexp_pow(log_z, log_1mz, log_1mz / b, 1.0 / b) / a);
   }
   

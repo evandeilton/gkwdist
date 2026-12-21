@@ -55,6 +55,10 @@ constexpr double EPSILON      = std::numeric_limits<double>::epsilon();        /
   
   // Optimized thresholds for numerical stability (based on Mächler 2012)
   constexpr double LOG1MEXP_CROSSOVER = -0.6931471805599453;  // -log(2)
+  // |lbeta(gamma, delta + 1)| above which a Beta kernel is taken in
+  // saddle-point form (gkw_log_dbeta_saddle): below it the direct sum
+  // rounds to less than 2.2e-13
+  constexpr double GKW_LBETA_SADDLE = 1.0e3;
   constexpr double LOG1MEXP_TINY      = -1.0e-14;  // Threshold for Taylor expansion
   constexpr double LOG_LOG1MEXP_TINY  = -32.236191301916641;  // log(1e-14) = log(-LOG1MEXP_TINY)
   constexpr double LOG1PEXP_LOWER     = -37.0;     // Below: exp(x) alone suffices
@@ -355,16 +359,31 @@ inline double gkw_log_ibeta_cf(double x, double a, double b, double log_prefix) 
 }
 
 /**
- * gkw_pbeta: R::pbeta(x, a, b, lower_tail, log_p) with the deep tail of the
- * log scale computed by continued fraction.
+ * gkw_pbeta_core: R::pbeta(x, a, b, lower_tail, log_p) with the deep tail of
+ * the log scale computed by continued fraction.
  *
  * R::pbeta(log_p = TRUE) loses the result for large a and moderate b once
  * log I_x(a, b) falls below about -500: pbeta(0.92, 1e4, 31, log.p = TRUE) is
  * -651.27 against -707.854458, and at x = 0.90 it is -Inf against -920.957.
- * Below LOG_TAIL_CF the requested tail is taken from gkw_log_ibeta_cf(); every
- * other result, and the whole linear scale, is R::pbeta unchanged.
+ * Below LOG_TAIL_CF the requested tail is taken from gkw_log_ibeta_cf(). With
+ * one shape below 100 and the other at least 1e10, both scales use the scaled
+ * Gamma limit. Every other result is R::pbeta unchanged.
  */
-inline double gkw_pbeta(double x, double a, double b, bool lower_tail, bool log_p) {
+inline double gkw_pbeta_core(double x, double a, double b, bool lower_tail, bool log_p) {
+  // One shape below 100 and the other >= 1e10: Beta(a, b) -> Gamma(a) / b.
+  // R::pbeta forms 1 - x there and loses the small side. The scaled limit
+  // s = -(b + (a - 1)/2) log(1 - x) keeps the error within about 1.5e-13 (the
+  // rounding of s near 1e3) for s <= 1e-7 b.
+  if (x > 0.0 && x < 1.0 && std::isfinite(a) && std::isfinite(b)) {
+    const double GAMMA_LIMIT_SHAPE = 1.0e10;
+    if (x <= 0.5 && a < 100.0 && b >= GAMMA_LIMIT_SHAPE) {
+      const double s = -(b + 0.5 * (a - 1.0)) * std::log1p(-x);
+      if (std::max(a, s) <= 1.0e-7 * b) return R::pgamma(s, a, 1.0, lower_tail, log_p);
+    } else if (x > 0.5 && b < 100.0 && a >= GAMMA_LIMIT_SHAPE) {
+      const double s = -(a + 0.5 * (b - 1.0)) * std::log(x);
+      if (std::max(b, s) <= 1.0e-7 * a) return R::pgamma(s, b, 1.0, !lower_tail, log_p);
+    }
+  }
   if (!log_p || !(x > 0.0 && x < 1.0) || !(a > 0.0) || !(b > 0.0) ||
       !std::isfinite(a) || !std::isfinite(b)) {
     return R::pbeta(x, a, b, lower_tail, log_p);
@@ -425,6 +444,36 @@ inline double gkw_pbeta(double x, double a, double b, bool lower_tail, bool log_
 }
 
 /**
+ * gkw_pbeta: gkw_pbeta_core() with a NaN from R::pbeta for valid arguments
+ * (bgrat fails for one shape near 1e300 and the other at most 1) rebuilt from
+ * the log of the small tail, which the continued fraction still delivers.
+ */
+inline double gkw_pbeta(double x, double a, double b, bool lower_tail, bool log_p) {
+  const double v = gkw_pbeta_core(x, a, b, lower_tail, log_p);
+  if (!std::isnan(v) || !(x > 0.0 && x < 1.0) || !(a > 0.0) || !(b > 0.0) ||
+      !std::isfinite(a) || !std::isfinite(b)) {
+    return v;
+  }
+  if (!std::isfinite(a + b)) {
+    // a + b overflows: a point mass at m = a / (a + b), spread ~1e-154
+    const double m = 1.0 / (1.0 + b / a);
+    if (x == m) return log_p ? -M_LN2 : 0.5;
+    const bool below = x < m;   // the lower tail is then the empty one
+    const bool empty = (lower_tail == below);
+    if (log_p) return empty ? R_NegInf : 0.0;
+    return empty ? 0.0 : 1.0;
+  }
+  for (int k = 0; k < 2; ++k) {
+    const bool tail = (k == 0);   // lower first, then upper
+    const double ls = gkw_pbeta_core(x, a, b, tail, true);
+    if (!(ls <= -M_LN2)) continue;   // not the small tail, or NaN
+    if (tail == lower_tail) return log_p ? ls : std::exp(ls);
+    return log_p ? gkw_log1mexp(ls) : -std::expm1(ls);
+  }
+  return v;
+}
+
+/**
  * gkw_log_a_beta: log(a) + lbeta(a, b) = lgamma(a + 1) + lgamma(b) - lgamma(a + b)
  * without cancellation as a -> 0+.
  */
@@ -456,6 +505,19 @@ inline double gkw_pbeta_from_log(double log_y, double a, double b,
   if (!(log_y < LOG_DBL_MIN)) {
     return gkw_pbeta(std::exp(log_y), a, b, lower_tail, log_p);
   }
+  // a + b overflows: a point mass at a / (a + b) >= 1/3, far above y
+  if (!std::isfinite(a + b) && std::isfinite(a) && std::isfinite(b)) {
+    if (lower_tail) return log_p ? R_NegInf : 0.0;
+    return log_p ? 0.0 : 1.0;
+  }
+  // b y not negligible (b >~ 1e290): the factor (1 - y)^b matters, and the
+  // Gamma limit of gkw_pbeta() holds with s = (b + (a - 1)/2) y
+  if (b >= 1.0e10 && std::isfinite(b)) {
+    const double s = std::exp(log_y + std::log(b + 0.5 * (a - 1.0)));
+    if (s >= 1e-20 && std::max(a, s) <= 1.0e-7 * b) {
+      return R::pgamma(s, a, 1.0, lower_tail, log_p);
+    }
+  }
   double log_F = a * log_y - gkw_log_a_beta(a, b);
   if (log_F > 0.0) log_F = 0.0;
   if (lower_tail) return log_p ? log_F : std::exp(log_F);
@@ -480,6 +542,161 @@ inline double gkw_log_qbeta_tiny(double pp, double a, double b,
 }
 
 /**
+ * gkw_qbeta_upper_half: whether the root y of I_y(a, b) = p lies above 1/2.
+ *
+ * Settling the side first keeps R::qbeta on the orientation whose root is at
+ * most 1/2. Asked for a root next to 1 -- for a large first shape it lies
+ * within about b/a of 1 -- R::qbeta(p, a, b) returns 0, NaN or an interior
+ * value once a passes about 1e15.
+ *
+ * y > 1/2 exactly when F(y) > F(1/2), or S(y) < S(1/2) for the upper tail S.
+ * Only the smaller of the two tails at 1/2 is evaluated -- the lower one when
+ * a >= b, where the median is at least 1/2 -- on the log scale through
+ * gkw_pbeta(): R::pbeta warns while forming the logarithm of a tail next to 1,
+ * and flushes a deep one to -Inf. p is carried to that tail on the log scale.
+ * At equality y = 1/2 and the lower side is reported.
+ */
+inline bool gkw_qbeta_upper_half(double pp, double a, double b,
+                                 bool lower_tail, bool log_p) {
+  const bool use_lower = a >= b;                       // the smaller tail at 1/2
+  const double log_half = gkw_pbeta(0.5, a, b, use_lower, true);
+  // log of the requested probability, carried to the tail of log_half
+  double lq;
+  if (lower_tail == use_lower) lq = log_p ? pp : std::log(pp);
+  else                         lq = log_p ? gkw_log1mexp(pp) : std::log1p(-pp);
+  return use_lower ? (lq > log_half) : (lq < log_half);
+}
+
+/**
+ * gkw_qbeta_small_root: the root r <= 1/2 of P(r) = p, P the lower or upper
+ * tail of Beta(a, b), with its logarithm.
+ *
+ * r is R::qbeta itself. Below DBL_MIN, where R::qbeta saturates, log(r) comes
+ * from the leading term (gkw_log_qbeta_tiny) and r is returned as computed.
+ * The root is then checked against p on the log scale, because R::qbeta has
+ * failures in both orientations: NaN for qbeta(1e-300, 1, 5.4e5,
+ * lower.tail = FALSE), 7.9e-306 for a true root of 0.3 of Beta(1e5, 5) at
+ * log p = -1.2e5, and in deep log tails roots that do not move with p. A root
+ * whose log P misses log(p) by more than 1e-9 relative is replaced by Newton
+ * steps on t = log(r), where log P(e^t) changes with slope r f(r) / P(r), up
+ * for the lower tail and down for the upper; each step is kept inside a
+ * bracket of the root, with bisection when it would leave it.
+ */
+inline double gkw_qbeta_small_root(double pp, double a, double b,
+                                   bool lower_tail, bool log_p, double& log_r) {
+  const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
+  // In gkw_pbeta()'s Gamma-limit range, invert that limit instead of R::qbeta
+  double r = R_NaN;
+  log_r = R_NaN;
+  bool from_limit = false;
+  if (a < 100.0 && b >= 1.0e10 && std::isfinite(b)) {
+    const double s = R::qgamma(pp, a, 1.0, lower_tail, log_p);
+    if (std::max(a, s) <= 1.0e-7 * b) {
+      // exact inverse of s = -(b + (a - 1)/2) log(1 - r)
+      const double bb = b + 0.5 * (a - 1.0);
+      r = -std::expm1(-s / bb);
+      from_limit = true;
+      if (r < DBL_MIN_NORMAL && s > 0.0) log_r = std::log(s) - std::log(bb);
+    }
+  }
+  if (!(r >= 0.0)) r = R::qbeta(pp, a, b, lower_tail, log_p);
+  if (std::isnan(log_r)) {
+    log_r = (r >= DBL_MIN_NORMAL) ? std::log(r)
+                                  : gkw_log_qbeta_tiny(pp, a, b, lower_tail, log_p);
+  }
+  // p = 0 has the boundary root R::qbeta returns
+  const double lp = log_p ? pp : std::log(pp);
+  if (!std::isfinite(lp)) return r;
+
+  // g(t) = +/-(log P(e^t) - log p) increases with t = log(r)
+  const double sgn = lower_tail ? 1.0 : -1.0;
+  auto log_P = [&](double t) { return gkw_pbeta_from_log(t, a, b, lower_tail, true); };
+  // A subnormal r from R::qbeta is kept when log(r) fits p at least as well as
+  // the expansion: exp() of a logarithm near -708 costs about 700 ulps
+  // A subnormal r from the Gamma limit is already exact
+  bool keep_r = r >= DBL_MIN_NORMAL || (from_limit && r > 0.0);
+  if (!keep_r && r > 0.0 && r < DBL_MIN_NORMAL) {
+    const double log_rr = std::log(r);
+    if (!(std::fabs(log_P(log_rr) - lp) > std::fabs(log_P(log_r) - lp))) {
+      log_r = log_rr;
+      keep_r = true;
+    }
+  }
+  if (log_r <= 0.0 && std::fabs(log_P(log_r) - lp) <= 1e-9 * std::fabs(lp)) {
+    return keep_r ? r : std::exp(log_r);
+  }
+
+  // Bracket [t_lo, t_hi] with g(t_lo) <= 0 <= g(t_hi)
+  double t_hi = -M_LN2;
+  if (!(sgn * (log_P(t_hi) - lp) >= 0.0)) { log_r = t_hi; return 0.5; }
+  double t = (log_r < t_hi) ? log_r : t_hi;
+  // Leading-term estimate: reaches roots far beyond doubling (log r ~ -1e284
+  // for a = 1e-300)
+  const double t_est = gkw_log_qbeta_tiny(lp, a, b, lower_tail, true);
+  // t_est is the root to within eps |t| when the next series term, (1 - b) r /
+  // (a + 1) in t, is negligible: below DBL_MIN it is then the exact inverse of
+  // gkw_pbeta_from_log(), and above it as well if its numerator does not cancel.
+  // Newton there only adds noise (the slope can be ~1e-4).
+  bool use_est = false;
+  if (std::isfinite(t_est) && t_est < 0.0 &&
+      std::log(std::fabs(b - 1.0)) + t_est - std::log(a + 1.0) <=
+          std::log(EPSILON * std::fabs(t_est))) {
+    const double lF = lower_tail ? lp : gkw_log1mexp(lp);
+    const double lab = gkw_log_a_beta(a, b);
+    use_est = t_est < LOG_DBL_MIN ||
+              std::fabs(lF) + std::fabs(lab) <= 2.0 * std::fabs(lF + lab);
+  }
+  if (use_est) {
+    log_r = t_est;
+    return std::exp(t_est);
+  }
+  if (!std::isfinite(t)) t = std::min(t_est, t_hi);
+  if (!std::isfinite(t)) t = t_hi;
+  double t_lo = (std::isfinite(t_est) && t_est < t) ? t_est : t;
+  for (int k = 0; k < 200 && sgn * (log_P(t_lo) - lp) > 0.0; ++k) {
+    t_lo -= std::max(1.0, std::fabs(t_lo));
+  }
+  if (!(sgn * (log_P(t_lo) - lp) <= 0.0)) { log_r = R_NaN; return R_NaN; }
+  if (std::isfinite(t_est) && t_est > t_lo && t_est < t_hi &&
+      std::fabs(log_P(t_est) - lp) < std::fabs(log_P(t) - lp)) {
+    t = t_est;
+  }
+
+  const double lbeta_ab = R::lbeta(a, b);
+  // log of r f(r); below DBL_MIN, log f(r) = (a - 1) t - (b - 1) r - lbeta
+  auto log_rf = [&](double u) {
+    const double er = std::exp(u);
+    if (er >= DBL_MIN_NORMAL) return u + R::dbeta(er, a, b, 1);
+    const double b_r = (b > 1.0) ? std::exp(u + std::log(b - 1.0)) : 0.0;
+    return u + (a - 1.0) * u - b_r - lbeta_ab;
+  };
+  for (int k = 0; k < 200; ++k) {
+    const double lP = log_P(t);
+    const double g = sgn * (lP - lp);
+    if (g == 0.0) break;
+    if (g < 0.0) t_lo = t; else t_hi = t;
+    // dg/dt = r f(r) / P(r)
+    double t_new = t - g / std::exp(log_rf(t) - lP);
+    if (!(t_new > t_lo && t_new < t_hi)) t_new = 0.5 * (t_lo + t_hi);
+    const bool done = std::fabs(t_new - t) <= 4.0 * EPSILON * std::fabs(t);
+    t = t_new;
+    if (done) break;
+  }
+
+  log_r = t;
+  return std::exp(t);
+}
+
+inline void gkw_log_qbeta_upper(double pp, double a, double b,
+                                bool lower_tail, bool log_p,
+                                double& log_y, double& log_1my) {
+  // Upper side of 1/2: 1 - y is the root of the reflected Beta(b, a) quantile
+  const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
+  const double omy = gkw_qbeta_small_root(pp, b, a, !lower_tail, log_p, log_1my);
+  log_y = (omy >= DBL_MIN_NORMAL) ? std::log1p(-omy) : gkw_log1mexp(log_1my);
+}
+
+/**
  * gkw_log_qbeta: log(y) and log(1 - y) for y = I^-1(p; a, b), accurate in both
  * tails.
  *
@@ -492,30 +709,105 @@ inline double gkw_log_qbeta_tiny(double pp, double a, double b,
  * expansion above -- on the reflected side too, where the saturated value put
  * qgkw(-750, 2, 100, 1, 0, 1, lower.tail = FALSE, log.p = TRUE) on a plateau at
  * 1 - x = 4.16e-04 against a true 2.77e-04.
+ *
+ * The side of 1/2 is settled by gkw_qbeta_upper_half() before any quantile is
+ * computed, and either side is solved by gkw_qbeta_small_root() in the
+ * orientation whose root is at most 1/2.
  */
 inline void gkw_log_qbeta(double pp, double a, double b,
                           bool lower_tail, bool log_p,
                           double& log_y, double& log_1my) {
   const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
-  const double y = R::qbeta(pp, a, b, lower_tail, log_p);
-  if (y > 0.5) {
-    const double omy = R::qbeta(pp, b, a, !lower_tail, log_p);
-    if (omy >= DBL_MIN_NORMAL) {
-      log_1my = std::log(omy);
-      log_y   = std::log1p(-omy);
-    } else {
-      log_1my = gkw_log_qbeta_tiny(pp, b, a, !lower_tail, log_p);
-      log_y   = gkw_log1mexp(log_1my);
-    }
+  if (gkw_qbeta_upper_half(pp, a, b, lower_tail, log_p)) {
+    gkw_log_qbeta_upper(pp, a, b, lower_tail, log_p, log_y, log_1my);
   } else {
-    if (y >= DBL_MIN_NORMAL) {
-      log_y   = std::log(y);
-      log_1my = std::log1p(-y);
-    } else {
-      log_y   = gkw_log_qbeta_tiny(pp, a, b, lower_tail, log_p);
-      log_1my = gkw_log1mexp(log_y);
-    }
+    const double y = gkw_qbeta_small_root(pp, a, b, lower_tail, log_p, log_y);
+    log_1my = (y >= DBL_MIN_NORMAL) ? std::log1p(-y) : gkw_log1mexp(log_y);
   }
+}
+
+/**
+ * gkw_stirlerr: the Stirling remainder lgamma(z) - [(z - 1/2) log(z) - z +
+ * log(2 pi)/2], for z > 0.
+ *
+ * Above 15 the asymptotic series, truncated where its next term is below
+ * 1e-17 (the cut-offs of R's own stirlerr); below, the defining difference,
+ * whose terms are then at most about 40.
+ */
+inline double gkw_stirlerr(double z) {
+  const double S0 = 1.0 / 12.0, S1 = 1.0 / 360.0, S2 = 1.0 / 1260.0,
+               S3 = 1.0 / 1680.0, S4 = 1.0 / 1188.0;
+  if (z > 15.0) {
+    const double zz = z * z;
+    if (z > 500.0) return (S0 - S1 / zz) / z;
+    if (z > 80.0)  return (S0 - (S1 - S2 / zz) / zz) / z;
+    if (z > 35.0)  return (S0 - (S1 - (S2 - S3 / zz) / zz) / zz) / z;
+    return (S0 - (S1 - (S2 - (S3 - S4 / zz) / zz) / zz) / zz) / z;
+  }
+  return std::lgamma(z) - (z - 0.5) * std::log(z) + z - M_LN_SQRT_2PI;
+}
+
+/**
+ * gkw_bd0: Loader's deviance term x log(x / M) + M - x, for x > 0 and M >= 0,
+ * given log(M) and the difference x - M formed by the caller.
+ *
+ * Near x = M the term is of order (x - M)^2 / M and the defining sum cancels;
+ * with e = (x - M) / M it is M [e log1p(e) + log1pmx(e)], where nothing does.
+ * Taking x - M from the caller lets it be formed from the side of a sum that
+ * holds it exactly.
+ */
+inline double gkw_bd0(double x, double M, double log_M, double x_minus_M) {
+  if (std::fabs(x_minus_M) < 0.5 * M) {
+    const double e = x_minus_M / M;
+    return M * (e * std::log1p(e) + R::log1pmx(e));
+  }
+  return x * (std::log(x) - log_M) - x_minus_M;
+}
+
+/**
+ * gkw_log_dbeta_saddle: log density of Beta(g, c) at y, from log(y) and
+ * log(1 - y), in Loader's saddle-point form.
+ *
+ * The direct form (g - 1) log(y) + (c - 1) log(1 - y) - lbeta(g, c) adds terms
+ * of size about c log(g / c) that cancel near the mode: 1.4e6 at g = 7.3e54,
+ * c = 1.1e4, where their rounding alone is 3e-10. With n = g + c, M1 = n y and
+ * M2 = n (1 - y), the same quantity is
+ *
+ *   -bd0(g, M1) - bd0(c, M2) + log(g c / n) / 2 - log(y) - log(1 - y)
+ *   - log(2 pi) / 2 + stirlerr(n) - stirlerr(g) - stirlerr(c),
+ *
+ * whose terms stay small. g - M1 = M2 - c, and both differences are formed on
+ * the side of 1/2 where y or 1 - y is the smaller quantity, so neither shape is
+ * ever absorbed into n. The smaller of y and 1 - y is taken from expm1 of the
+ * other's logarithm, at full relative accuracy, whenever that is a normal
+ * double.
+ *
+ * @return the log density, or NaN where the form does not apply (n overflows,
+ *         or y is 0 or 1); the caller then keeps the direct form.
+ */
+inline double gkw_log_dbeta_saddle(double log_y, double log_1my, double g, double c) {
+  const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
+  const double n = g + c;
+  if (!std::isfinite(n) || !std::isfinite(log_y) || !std::isfinite(log_1my)) {
+    return R_NaN;
+  }
+  const double log_n = std::log(n);
+  double M1, M2, D;                       // D = c - M2 = M1 - g
+  if (log_y > LOG1MEXP_CROSSOVER) {
+    // 1 - y is the smaller quantity
+    const double s = (log_y < -DBL_MIN_NORMAL) ? -std::expm1(log_y) : std::exp(log_1my);
+    M2 = n * s;
+    M1 = n - M2;
+    D  = c - M2;
+  } else {
+    const double y = (log_1my < -DBL_MIN_NORMAL) ? -std::expm1(log_1my) : std::exp(log_y);
+    M1 = n * y;
+    M2 = n - M1;
+    D  = M1 - g;
+  }
+  return -gkw_bd0(g, M1, log_n + log_y, -D) - gkw_bd0(c, M2, log_n + log_1my, D)
+         + 0.5 * (std::log(g) + std::log(c) - log_n) - log_y - log_1my
+         - M_LN_SQRT_2PI + gkw_stirlerr(n) - gkw_stirlerr(g) - gkw_stirlerr(c);
 }
 
 /**

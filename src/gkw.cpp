@@ -259,16 +259,39 @@ Rcpp::NumericVector dgkw(
     //
     // A coefficient that is exactly zero contributes nothing even where its
     // log is -Inf at the boundary of the support; writing 0 * -Inf gives NaN.
+    //
+    // The Beta(gamma, delta+1) kernel at y = w^lambda,
+    //   K = (gamma - 1) log(y) + delta log(1 - y) - lbeta(gamma, delta + 1),
+    // subtracts lbeta from terms of the same size. Once |lbeta| passes
+    // GKW_LBETA_SADDLE their rounding exceeds 2e-13, and K comes from the
+    // saddle-point form instead; in terms of K the two sums below read
+    //   K + lambda log(w) + [the remaining terms].
+    double log_kernel = R_NaN;
+    if (std::fabs(log_beta_val) > GKW_LBETA_SADDLE) {
+      log_kernel = gkw_log_dbeta_saddle(log_w_lambda, log_z, g, d + 1.0);
+    }
+    const bool saddle = !ISNAN(log_kernel);
     double logdens;
     const double u = -log_x_alpha;
     if (u > 1.0 && gamma_lambda != 1.0) {
       // log(beta) + (alpha-1) log(x) + (gamma lambda - 1) log(w) holds terms of
       // size u that cancel; regrouped as -log(x) + gkw_ratio_term(). With
       // gamma*lambda = 1 nothing cancels and the direct form is kept.
-      logdens = std::log(l) + std::log(a) - log_beta_val - std::log(xi) +
-        gamma_lambda * log_w + gkw_ratio_term(u, std::log(b), log_v, log_w);
+      if (saddle) {
+        logdens = std::log(l) + std::log(a) - std::log(xi) + log_w_lambda +
+          gkw_ratio_term(u, std::log(b), log_v, log_w) + log_kernel;
+        if (b != 1.0)         logdens += (b - 1.0) * log_v;
+      } else {
+        logdens = std::log(l) + std::log(a) - log_beta_val - std::log(xi) +
+          gamma_lambda * log_w + gkw_ratio_term(u, std::log(b), log_v, log_w);
+        if (b != 1.0)           logdens += (b - 1.0) * log_v;
+        if (d != 0.0)           logdens += d * log_z;
+      }
+    } else if (saddle) {
+      logdens = std::log(l) + std::log(a) + std::log(b) + log_kernel;
+      if (a != 1.0)           logdens += (a - 1.0) * std::log(xi);
       if (b != 1.0)           logdens += (b - 1.0) * log_v;
-      if (d != 0.0)           logdens += d * log_z;
+      if (l != 1.0)           logdens += (l - 1.0) * log_w;
     } else {
       logdens = log_const;
       if (a != 1.0)           logdens += (a - 1.0) * std::log(xi);
@@ -423,16 +446,22 @@ Rcpp::NumericVector pgkw(
     // I_y(a,b) = 1 - I_{1-y}(b,a) is exact, and 1 - y is -expm1 of the same
     // exponent that produces y, at full relative accuracy. Reflecting sends the
     // small quantity into pbeta and the large one out of it. Below the crossover
-    // the direct form already holds the small quantity, so it is left exactly as
-    // it was: the lower tail never changes, and neither does any upper tail with
-    // y <= 1/2. LOG1MEXP_CROSSOVER is -log(2), the same point gkw_log1mexp()
+    // the direct form already holds the small quantity and is used for both
+    // tails. LOG1MEXP_CROSSOVER is -log(2), the same point gkw_log1mexp()
     // uses to decide which of y and 1 - y a double can hold.
     //
     // The same reflection serves the lower tail on the log scale: with y near 1
     // log F = log(1 - I_{1-y}(delta+1, gamma)) is a tiny negative number that
     // R::pbeta(y, ., ., log = TRUE) rounds to exactly 0 --
     // pgkw(1 - 1e-6, 2, 3, 1.5, 2, 0.8, log.p = TRUE) returned 0 for a true
-    // -5.73e-52. The lower tail on the probability scale is left as it was.
+    // -5.73e-52.
+    //
+    // The lower tail on the probability scale is reflected as well. Its value
+    // depends on 1 - y, and a rounded y carries an absolute error of 1.1e-16
+    // that the CDF multiplies by its slope in y, of order gamma: at
+    // gamma = 7.3e54 the rounded y can be exactly 1 where the CDF is 0.0047.
+    // TOMS 708 returns both tails of I_{1-y}(delta+1, gamma) to full relative
+    // accuracy, so the reflected call loses neither.
     //
     // At the other end, log_w is the first link of the chain and underflowed as
     // the chain did: once a*log(q) < -745 it came back -Inf and F was exactly 0,
@@ -451,7 +480,7 @@ Rcpp::NumericVector pgkw(
     double log_v_beta = b * log_v;
     double log_w = gkw_log1mexp_pow(log_q_alpha, log_v, log_v_beta, b);
     double log_y = l * log_w;
-    if ((!lower_tail || log_p) && log_y > LOG1MEXP_CROSSOVER) {
+    if (log_y > LOG1MEXP_CROSSOVER) {
       if (log_w < -DBL_MIN_NORMAL && log_y < -DBL_MIN_NORMAL) {
         result(i) = gkw_pbeta(-std::expm1(log_y), d + 1.0, g, !lower_tail, log_p);
       } else {

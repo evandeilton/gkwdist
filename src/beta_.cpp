@@ -409,9 +409,17 @@ Rcpp::NumericVector qbeta_(
       continue;
     }
 
-    // The Beta quantile is R::qbeta itself; lower_tail and log_p belong to it
-    // rather than being undone beforehand.
-    out(i) = R::qbeta(pp, g, d + 1.0, lower_tail, log_p);
+    // The Beta quantile comes from R::qbeta through gkw_qbeta_small_root();
+    // lower_tail and log_p belong to it rather than being undone beforehand.
+    // R::qbeta is only asked for a root at most 1/2: above 1/2 the root is
+    // 1 - (reflected root), rounded once. Below DBL_MIN, where R::qbeta
+    // saturates, gkw_qbeta_small_root() returns the correct subnormal or 0.
+    double log_y;
+    if (gkw_qbeta_upper_half(pp, g, d + 1.0, lower_tail, log_p)) {
+      out(i) = 1.0 - gkw_qbeta_small_root(pp, d + 1.0, g, !lower_tail, log_p, log_y);
+    } else {
+      out(i) = gkw_qbeta_small_root(pp, g, d + 1.0, lower_tail, log_p, log_y);
+    }
   }
   
   if (bad_par) {
