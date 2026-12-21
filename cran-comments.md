@@ -17,6 +17,10 @@ seven distribution families:
 * `gkwgetstartvalues()` uses exact closed-form moments (Beta/Mc/Kw) and
   32-point Gauss-Legendre quantile-space quadrature (EKw/BKw/KKw/GKw), validates
   inputs in R, and no longer touches `.Random.seed`.
+* Densities, log-likelihoods, gradients, Hessians, and Fisher information of
+  the GKw, KKw, BKw, and EKw families keep full accuracy when
+  `alpha * -log(x)` is very large, and `rgkw()`, `rbkw()`, and `rmc()` stay
+  exact for very small `gamma`.
 * Unused `graphics`/`sourceCpp` imports and unused OpenMP flags in `Makevars`
   are removed, `.onUnload()` is added, and EKw citations/DOIs are corrected.
 

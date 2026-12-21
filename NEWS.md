@@ -1,4 +1,4 @@
-# gkwdist (development version)
+# gkwdist 1.1.9
 
 ## New features
 
