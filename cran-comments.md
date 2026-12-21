@@ -26,7 +26,7 @@ seven distribution families:
 
 ## Test environments
 
-* Local: Ubuntu 26.04 LTS, R 4.6.1, GCC 15.2.0 (`R CMD check --as-cran`)
+* Local: Ubuntu 26.04.1 LTS, R 4.6.1, GCC 15.2.0 (`R CMD check --as-cran`)
 * GitHub Actions: ubuntu-latest (devel, release, oldrel-1), windows-latest
   (release), macos-latest (release), UBSan, clang-asan
 
@@ -39,5 +39,5 @@ seven distribution families:
 
 ## Reverse dependencies
 
-One reverse dependency, gkwreg (same maintainer): it uses only existing
-functions, whose signatures are unchanged.
+One reverse dependency, gkwreg (same maintainer). gkwreg 2.1.18, the CRAN
+version, passes `R CMD check` with gkwdist 1.1.9 (Status OK).
