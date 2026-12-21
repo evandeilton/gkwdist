@@ -270,15 +270,20 @@ inline double gkw_log_inv_link(double log_w, double beta) {
  * underflows with probability about (DBL_MIN * b)^a. Where that probability
  * exceeds 1e-30 (a below about 0.0975 for b = 1) the draw is built in log space
  * as V = G_a / (G_a + G_b) from Gamma variates, with
- * log G_a = log G_{a+1} + log(U) / a; elsewhere it is R::rbeta.
- * Returns true when the log-space route was taken.
+ * log G_a = log G_{a+1} + log(U) / a. The same route is taken when b < a / 2^20:
+ * V then sits within about b / a of 1, where a double holds 1 - V only to
+ * 1.1e-16 absolute (relative 2^-32 or worse at the mean), and R::rbeta itself
+ * returns V = 1 for every draw once b / a is near 1e-16. Elsewhere it is
+ * R::rbeta. Returns true when the log-space route was taken.
  */
 inline bool gkw_rbeta_log(double a, double b,
                           double& V, double& log_v, double& log_1mv) {
   // log P(V < DBL_MIN) <= a * (log(DBL_MIN) + log(b)); cutoff at log(1e-30).
   // The first test skips the log for ordinary shapes: it implies the second.
-  if ((a >= 0.25 && b <= 1e150) ||
-      a * (LOG_DBL_MIN + std::log(b)) < -69.07755278982137) {
+  const bool v_near_one = b < a * 9.5367431640625e-07;  // b / a < 2^-20
+  if (!v_near_one &&
+      ((a >= 0.25 && b <= 1e150) ||
+       a * (LOG_DBL_MIN + std::log(b)) < -69.07755278982137)) {
     V = R::rbeta(a, b);
     log_v = std::log(V);
     log_1mv = std::log1p(-V);
@@ -367,9 +372,12 @@ inline double gkw_log_ibeta_cf(double x, double a, double b, double log_prefix) 
  * -651.27 against -707.854458, and at x = 0.90 it is -Inf against -920.957.
  * Below LOG_TAIL_CF the requested tail is taken from gkw_log_ibeta_cf(). With
  * one shape below 100 and the other at least 1e10, both scales use the scaled
- * Gamma limit. Every other result is R::pbeta unchanged.
+ * Gamma limit. The log of a tail next to 1 whose complement is below DBL_MIN
+ * is -exp() of that complement, where R::pbeta warns. Every other result is
+ * R::pbeta unchanged.
  */
-inline double gkw_pbeta_core(double x, double a, double b, bool lower_tail, bool log_p) {
+inline double gkw_pbeta_core(double x, double a, double b, bool lower_tail, bool log_p,
+                             bool reflect = true) {
   // One shape below 100 and the other >= 1e10: Beta(a, b) -> Gamma(a) / b.
   // R::pbeta forms 1 - x there and loses the small side. The scaled limit
   // s = -(b + (a - 1)/2) log(1 - x) keeps the error within about 1.5e-13 (the
@@ -439,6 +447,11 @@ inline double gkw_pbeta_core(double x, double a, double b, bool lower_tail, bool
       const double log_F = gkw_log_ibeta_cf(xx, aa, bb, log_prefix);
       if (std::isfinite(log_F) && log_F < LOG_TAIL_CF) return log_F;
     }
+  } else if (reflect && xx > (aa + 1.0) / (aa + bb + 2.0)) {
+    // The requested tail is the large one: log(1 - S) = -S for a small tail S
+    // below DBL_MIN, which R::pbeta flushes to -Inf with a warning on the way
+    const double ls = gkw_pbeta_core(x, a, b, !lower_tail, true, false);
+    if (ls < LOG_DBL_MIN) return -std::exp(ls);
   }
   return R::pbeta(x, a, b, lower_tail, log_p);
 }
@@ -541,6 +554,57 @@ inline double gkw_log_qbeta_tiny(double pp, double a, double b,
   return (log_F + gkw_log_a_beta(a, b)) / a;
 }
 
+// Both shapes at least this large: Beta quantiles come from gkw_qbeta_huge_log()
+const double GKW_QBETA_HUGE = 1.0e18;
+
+/**
+ * gkw_qbeta_huge_log: w = log(y / mu), mu = a / (a + b), for the root y of
+ * I_y(a, b) = p when min(a, b) >= GKW_QBETA_HUGE.
+ *
+ * There R::pbeta returns NaN or values off by percent and R::qbeta warns or
+ * returns roots off by up to 1.5%. The leading term of Temme's uniform
+ * expansion, I_y(a, b) = Phi(z) with sign(z) = sign(w) and, for e = y / mu - 1,
+ *   F(w) = -log1pmx(e) - (b / a) log1pmx(-(a / b) e) = z^2 / (2 a),
+ * has a relative error O(1 / min(a, b)) in y, below 1e-18. F is convex on each
+ * side of 0, so Newton steps on w are kept inside a bracket, with bisection.
+ */
+inline double gkw_qbeta_huge_log(double pp, double a, double b,
+                                 bool lower_tail, bool log_p) {
+  const double z = R::qnorm(pp, 0.0, 1.0, lower_tail, log_p);
+  if (ISNAN(z)) return R_NaN;
+  if (z == 0.0) return 0.0;
+  const double r = a / b;
+  const double w_max = std::log1p(b / a);            // y = 1
+  if (z == R_PosInf) return w_max;
+  if (z == R_NegInf) return R_NegInf;                 // y = 0
+  const double c = 0.5 * (z * z) / a;
+  auto F = [&](double w) {
+    const double e = std::expm1(w);
+    return -R::log1pmx(e) - R::log1pmx(-r * e) / r;
+  };
+  // F(w) >= -1 - w below 0, so w = -(c + 2) brackets the lower root
+  double lo = (z < 0.0) ? -(c + 2.0) : 0.0;
+  double hi = (z < 0.0) ? 0.0 : w_max;
+  // Start from the two-term series e = z sqrt((1 - mu) / a) + z^2 (1 - 2 mu) / (3 a)
+  const double mu = 1.0 / (1.0 + b / a), one_m_mu = 1.0 / (1.0 + r);
+  double w = std::log1p(z * std::sqrt(one_m_mu / a) + (z * z) * (one_m_mu - mu) / (3.0 * a));
+  for (int k = 0; k < 200; ++k) {
+    if (!(w > lo && w < hi)) w = 0.5 * (lo + hi);
+    const double f = F(w) - c;
+    if (f == 0.0 || ISNAN(f)) break;
+    // F grows away from 0 on both sides
+    if ((f > 0.0) == (z > 0.0)) hi = w; else lo = w;
+    const double e = std::expm1(w);
+    const double dF = e * (1.0 + r) / (1.0 - r * e);  // dF/dw
+    double w_new = w - f / dF;
+    // Converged steps end here: w is a bracket end, so the clamp would reject it
+    if (std::fabs(w_new - w) <= 4.0 * EPSILON * std::fabs(w)) { w = w_new; break; }
+    if (!(w_new > lo && w_new < hi)) w_new = 0.5 * (lo + hi);
+    w = w_new;
+  }
+  return w;
+}
+
 /**
  * gkw_qbeta_upper_half: whether the root y of I_y(a, b) = p lies above 1/2.
  *
@@ -558,6 +622,10 @@ inline double gkw_log_qbeta_tiny(double pp, double a, double b,
  */
 inline bool gkw_qbeta_upper_half(double pp, double a, double b,
                                  bool lower_tail, bool log_p) {
+  if (std::min(a, b) >= GKW_QBETA_HUGE && std::isfinite(a) && std::isfinite(b)) {
+    const double w = gkw_qbeta_huge_log(pp, a, b, lower_tail, log_p);
+    return (1.0 / (1.0 + b / a)) * std::exp(w) > 0.5;
+  }
   const bool use_lower = a >= b;                       // the smaller tail at 1/2
   const double log_half = gkw_pbeta(0.5, a, b, use_lower, true);
   // log of the requested probability, carried to the tail of log_half
@@ -585,6 +653,14 @@ inline bool gkw_qbeta_upper_half(double pp, double a, double b,
 inline double gkw_qbeta_small_root(double pp, double a, double b,
                                    bool lower_tail, bool log_p, double& log_r) {
   const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
+  // Both shapes huge: R::pbeta and R::qbeta fail, and the root is closed-form
+  if (std::min(a, b) >= GKW_QBETA_HUGE && std::isfinite(a) && std::isfinite(b)) {
+    const double w = gkw_qbeta_huge_log(pp, a, b, lower_tail, log_p);
+    const double mu = 1.0 / (1.0 + b / a);
+    log_r = std::log(mu) + w;
+    const double r_huge = mu * std::exp(w);
+    return (r_huge >= DBL_MIN_NORMAL || ISNAN(r_huge)) ? r_huge : std::exp(log_r);
+  }
   // In gkw_pbeta()'s Gamma-limit range, invert that limit instead of R::qbeta
   double r = R_NaN;
   log_r = R_NaN;
@@ -599,7 +675,14 @@ inline double gkw_qbeta_small_root(double pp, double a, double b,
       if (r < DBL_MIN_NORMAL && s > 0.0) log_r = std::log(s) - std::log(bb);
     }
   }
-  if (!(r >= 0.0)) r = R::qbeta(pp, a, b, lower_tail, log_p);
+  // Upper tail between e^-450 and e^-50 with a < 100 and b >= 1e4: R::qbeta's
+  // probes of R::pbeta warn there (bpser does not converge), so the Newton
+  // steps below solve against gkw_pbeta() instead. Deeper tails stay with
+  // R::qbeta, which is the more accurate of the two there.
+  const double lp_tail = log_p ? pp : std::log(pp);
+  const bool skip_qbeta = !from_limit && !lower_tail && a < 100.0 && b >= 1.0e4 &&
+                          lp_tail < -50.0 && lp_tail > -450.0;
+  if (!(r >= 0.0) && !skip_qbeta) r = R::qbeta(pp, a, b, lower_tail, log_p);
   if (std::isnan(log_r)) {
     log_r = (r >= DBL_MIN_NORMAL) ? std::log(r)
                                   : gkw_log_qbeta_tiny(pp, a, b, lower_tail, log_p);
@@ -622,13 +705,16 @@ inline double gkw_qbeta_small_root(double pp, double a, double b,
       keep_r = true;
     }
   }
-  if (log_r <= 0.0 && std::fabs(log_P(log_r) - lp) <= 1e-9 * std::fabs(lp)) {
+  // Without R::qbeta, log_r is only the leading-term estimate: always refine it
+  if (!skip_qbeta && log_r <= 0.0 && std::fabs(log_P(log_r) - lp) <= 1e-9 * std::fabs(lp)) {
     return keep_r ? r : std::exp(log_r);
   }
 
   // Bracket [t_lo, t_hi] with g(t_lo) <= 0 <= g(t_hi)
   double t_hi = -M_LN2;
-  if (!(sgn * (log_P(t_hi) - lp) >= 0.0)) { log_r = t_hi; return 0.5; }
+  const double g_hi = sgn * (log_P(t_hi) - lp);
+  if (ISNAN(g_hi)) { log_r = R_NaN; return R_NaN; }   // no side can be told
+  if (!(g_hi >= 0.0)) { log_r = t_hi; return 0.5; }
   double t = (log_r < t_hi) ? log_r : t_hi;
   // Leading-term estimate: reaches roots far beyond doubling (log r ~ -1e284
   // for a = 1e-300)
@@ -674,6 +760,8 @@ inline double gkw_qbeta_small_root(double pp, double a, double b,
     const double lP = log_P(t);
     const double g = sgn * (lP - lp);
     if (g == 0.0) break;
+    // A NaN tail cannot place the root: the bracket is never moved on it
+    if (ISNAN(g)) { log_r = R_NaN; return R_NaN; }
     if (g < 0.0) t_lo = t; else t_hi = t;
     // dg/dt = r f(r) / P(r)
     double t_new = t - g / std::exp(log_rf(t) - lP);
@@ -683,8 +771,26 @@ inline double gkw_qbeta_small_root(double pp, double a, double b,
     if (done) break;
   }
 
+  // t holds the root to eps |t|, that is |t| ulps of r. Without R::qbeta,
+  // finish with Newton steps on r itself, kept only while they improve the fit.
+  double r_out = std::exp(t);
+  if (skip_qbeta && r_out >= DBL_MIN_NORMAL && r_out <= 0.5) {
+    double lP = gkw_pbeta(r_out, a, b, lower_tail, true);
+    for (int k = 0; k < 4 && std::isfinite(lP) && lP != lp; ++k) {
+      // d log P / dr = +/- f(r) / P(r)
+      const double dr = (lP - lp) * std::exp(lP - R::dbeta(r_out, a, b, 1));
+      const double r_new = lower_tail ? r_out - dr : r_out + dr;
+      if (!(r_new > 0.0 && r_new < 1.0)) break;
+      const double lP_new = gkw_pbeta(r_new, a, b, lower_tail, true);
+      if (!(std::fabs(lP_new - lp) < std::fabs(lP - lp))) break;
+      r_out = r_new;
+      lP = lP_new;
+    }
+    log_r = std::log(r_out);
+    return r_out;
+  }
   log_r = t;
-  return std::exp(t);
+  return r_out;
 }
 
 inline void gkw_log_qbeta_upper(double pp, double a, double b,
@@ -808,6 +914,26 @@ inline double gkw_log_dbeta_saddle(double log_y, double log_1my, double g, doubl
   return -gkw_bd0(g, M1, log_n + log_y, -D) - gkw_bd0(c, M2, log_n + log_1my, D)
          + 0.5 * (std::log(g) + std::log(c) - log_n) - log_y - log_1my
          - M_LN_SQRT_2PI + gkw_stirlerr(n) - gkw_stirlerr(g) - gkw_stirlerr(c);
+}
+
+/**
+ * gkw_log_beta_kernel: the Beta(g, c) log density at y,
+ *   (g - 1) log(y) + (c - 1) log(1 - y) - lbeta(g, c),
+ * from log(y), log(1 - y) and lbeta(g, c). Once |lbeta| > GKW_LBETA_SADDLE the
+ * direct sum rounds to eps * |lbeta|, and the saddle-point form is used; the
+ * direct sum is kept below that and wherever the saddle-point form does not apply.
+ */
+inline double gkw_log_beta_kernel(double log_y, double log_1my, double g, double c,
+                                  double lbeta_gc) {
+  if (std::fabs(lbeta_gc) > GKW_LBETA_SADDLE) {
+    const double k = gkw_log_dbeta_saddle(log_y, log_1my, g, c);
+    if (!ISNAN(k)) return k;
+  }
+  // A zero coefficient never multiplies a log that is -Inf at the boundary
+  double k = -lbeta_gc;
+  if (g != 1.0) k += (g - 1.0) * log_y;
+  if (c != 1.0) k += (c - 1.0) * log_1my;
+  return k;
 }
 
 /**

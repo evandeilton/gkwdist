@@ -77,7 +77,7 @@ test_that("the nesting identity holds in the deep tail", {
 
 test_that("ordinary values in the bulk are untouched", {
   x <- c(0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95)
-  expect_equal(dkw(x, 2, 3), ref_ldkw(x, 2, 3) |> exp(), tolerance = 1e-12)
+  expect_equal(dkw(x, 2, 3), exp(ref_ldkw(x, 2, 3)), tolerance = 1e-12)
   expect_equal(dbeta_(x, 2, 2), stats::dbeta(x, 2, 3), tolerance = 1e-12)
   expect_true(all(is.finite(dgkw(x, 2, 3, 1.5, 2, 1.2))))
   expect_equal(integrate(function(t) dkw(t, 2, 3), 0, 1)$value, 1, tolerance = 1e-8)

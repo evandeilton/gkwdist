@@ -194,7 +194,7 @@ static inline double kkw_mul_small_log(double log_small, double log_magnitude,
  * 
  * @note Exported as .dkkw_cpp for internal package use
  */
-// [[Rcpp::export(.dkkw_cpp)]]
+// [[Rcpp::export(.dkkw_cpp, rng = false)]]
 Rcpp::NumericVector dkkw(
     const arma::vec& x,
     const Rcpp::NumericVector& alpha,
@@ -348,7 +348,7 @@ Rcpp::NumericVector dkkw(
  * 
  * @note Exported as .pkkw_cpp for internal package use
  */
-// [[Rcpp::export(.pkkw_cpp)]]
+// [[Rcpp::export(.pkkw_cpp, rng = false)]]
 Rcpp::NumericVector pkkw(
     const arma::vec& q,
     const Rcpp::NumericVector& alpha,
@@ -476,7 +476,7 @@ Rcpp::NumericVector pkkw(
  * 
  * @note Exported as .qkkw_cpp for internal package use
  */
-// [[Rcpp::export(.qkkw_cpp)]]
+// [[Rcpp::export(.qkkw_cpp, rng = false)]]
 Rcpp::NumericVector qkkw(
     const arma::vec& p,
     const Rcpp::NumericVector& alpha,
@@ -713,7 +713,7 @@ Rcpp::NumericVector rkkw(
  * 
  * @note Exported as .llkkw_cpp for internal package use
  */
-// [[Rcpp::export(.llkkw_cpp)]]
+// [[Rcpp::export(.llkkw_cpp, rng = false)]]
 double llkkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 4) return R_PosInf;
@@ -812,7 +812,7 @@ double llkkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
  * 
  * @note Exported as .grkkw_cpp for internal package use
  */
-// [[Rcpp::export(.grkkw_cpp)]]
+// [[Rcpp::export(.grkkw_cpp, rng = false)]]
 Rcpp::NumericVector grkkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   //
@@ -985,7 +985,7 @@ Rcpp::NumericVector grkkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
  * 
  * @note Exported as .hskkw_cpp for internal package use
  */
-// [[Rcpp::export(.hskkw_cpp)]]
+// [[Rcpp::export(.hskkw_cpp, rng = false)]]
 Rcpp::NumericMatrix hskkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Initialize NaN matrix for error cases
   Rcpp::NumericMatrix nanH(4, 4);

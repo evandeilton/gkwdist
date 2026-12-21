@@ -7,10 +7,6 @@
 # UBSan names it on the first call:
 #
 #   gkw.cpp:134:21: runtime error: division by zero
-#
-# Both jobs are continue-on-error: true, so a sanitizer finding reports without
-# blocking a pull request. Remove that line once the jobs have been green for a
-# few runs and you want them to gate merges.
 
 on:
   push:
@@ -33,7 +29,6 @@ jobs:
   # ---------------------------------------------------------------------------
   ubsan:
     runs-on: ubuntu-latest
-    continue-on-error: true
     name: UBSan (gcc, R release)
 
     env:
@@ -112,7 +107,6 @@ jobs:
   # ---------------------------------------------------------------------------
   rhub-setup:
     runs-on: ubuntu-latest
-    continue-on-error: true
     name: R-hub setup
     outputs:
       containers: ${{ steps.rhub-setup.outputs.containers }}
@@ -127,7 +121,6 @@ jobs:
     needs: rhub-setup
     if: ${{ needs.rhub-setup.outputs.containers != '' && needs.rhub-setup.outputs.containers != '[]' }}
     runs-on: ubuntu-latest
-    continue-on-error: true
     name: ${{ matrix.config.label }}
 
     strategy:

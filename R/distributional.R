@@ -53,7 +53,13 @@
 # |Q - center| on a cell is bounded by its endpoints, and cells whose bound is
 # negligible are skipped. The remaining cells share a tolerance relative to the
 # total, because the moments themselves can be far below 1e-10.
-.dist_quantile_moment <- function(qfun, power, center, ...) {
+#
+# `.kernel` (power 2 only) is the Beta representation of the distribution, as
+# arguments of .dist_kernel_var(). It takes over where the rounding of Q to a
+# double, relative to the spread and with the factor 10 of `noise` below,
+# exceeds 1e-8, or where every quantile rounds to the center: there the
+# quantiles cannot resolve the variance.
+.dist_quantile_moment <- function(qfun, power, center, ..., .kernel = NULL) {
   x_at <- function(t) {
     lp <- stats::plogis(-abs(t), log.p = TRUE)
     lo <- t < 0
@@ -87,6 +93,14 @@
     if (more_lo) lo <- lo + 20
     if (more_hi) hi <- hi + 20
   }
+  # Q is rounded to eps |Q|: relative to the spread, eps sqrt(E[X^2] / Var).
+  # total = 0 means every grid quantile rounds to the center.
+  if (power == 2 && !is.null(.kernel) &&
+      (total == 0 ||
+       10 * .Machine$double.eps * sqrt(sum(x * x * stats::dlogis(grid)) / total) > 1e-8)) {
+    v <- do.call(.dist_kernel_var, .kernel)
+    if (!is.na(v)) return(v)
+  }
   if (total == 0) return(0)
 
   nearest <- pmin(abs(grid[-n]), abs(grid[-1L]))
@@ -113,11 +127,154 @@
   .dist_quantile_moment(qfun, power = 1, center = 0, ...)
 }
 
-.dist_quantile_var <- function(qfun, mu, ...) {
+.dist_quantile_var <- function(qfun, mu, ..., .kernel = NULL) {
   if (is.na(mu)) {
     return(NA_real_)
   }
-  .dist_quantile_moment(qfun, power = 2, center = mu, ...)
+  .dist_quantile_moment(qfun, power = 2, center = mu, ..., .kernel = .kernel)
+}
+
+# log(1 + x) - x without cancellation for small |x|
+.log1pmx <- function(x) {
+  out <- log1p(x) - x
+  s <- abs(x) < 0.01
+  if (any(s)) {
+    xs <- x[s]
+    # Taylor series to x^9: the next term is below 1e-18 relative
+    out[s] <- xs * xs * (-1 / 2 + xs * (1 / 3 + xs * (-1 / 4 + xs * (1 / 5 +
+      xs * (-1 / 6 + xs * (1 / 7 + xs * (-1 / 8 + xs / 9)))))))
+  }
+  out
+}
+
+# log(1 + exp(z)) and log(1 - exp(l)) for l <= 0, without overflow or cancellation
+.log1pexp <- function(z) {
+  ifelse(z <= -37, exp(z), ifelse(z <= 18, log1p(exp(z)),
+    ifelse(z <= 33.3, z + exp(-z), z)))
+}
+.log1mexp <- function(l) {
+  ifelse(l > -log(2), log(-expm1(l)), log1p(-exp(l)))
+}
+
+# log(-log(q)) from L = log(q) and Lc = log(1 - q), accurate for q near 0 or 1
+.dist_loglog <- function(L, Lc) {
+  out <- log(-pmin(L, 0))
+  hi <- !is.na(L) & L > -0.5
+  # -log(q) = (1 - q) (1 + (1 - q) / 2 + ...)
+  lc <- Lc[hi]
+  out[hi] <- ifelse(lc < -40, lc + exp(lc) / 2, log(-log1p(-exp(lc))))
+  out
+}
+
+# log(1 - q^p) from m = log(-p log(q))
+.dist_log1mpow <- function(m) {
+  ifelse(m < -40, m - exp(m) / 2, .log1mexp(-exp(m)))
+}
+
+# One step q -> q^p of the Beta-kernel chain. `s` holds L = log(q0) and
+# Lc = log(1 - q0) at the mode, and at the nodes D = log(q / q0) and
+# Dc = log((1 - q) / (1 - q0)), each with its relative accuracy.
+.dist_chain_pow <- function(s, p) {
+  L <- p * s$L
+  Lc <- .dist_log1mpow(log(p) + .dist_loglog(s$L, s$Lc))
+  D <- p * s$D
+  # (1 - q) / (1 - q0) = 1 - z with z = expm1(D) q0 / (1 - q0)
+  em <- expm1(D)
+  z <- sign(em) * exp(log(abs(em)) + L - Lc)
+  Dc <- numeric(length(D))
+  sm <- !is.na(z) & z < 0.5
+  Dc[sm] <- log1p(-z[sm])
+  # a large step: the two logarithms differ by at least log(2), and log(1 - q^p)
+  # is formed from the node's own log(q) and log(1 - q)
+  Dc[!sm] <- .dist_log1mpow(log(p) + .dist_loglog(s$L + s$D[!sm], s$Lc + s$Dc[!sm])) - Lc
+  list(L = L, Lc = Lc, D = D, Dc = Dc)
+}
+
+# q -> 1 - q
+.dist_chain_flip <- function(s) list(L = s$Lc, Lc = s$L, D = s$Dc, Dc = s$D)
+
+# Variance of X = (1 - (1 - B^(1/l))^(1/b))^(1/a), B ~ Beta(g, d + 1): the
+# Beta-kernel form of every family in the package.
+#
+# Gauss-Legendre quadrature (16 nodes per panel) in s = logit(B), centered at
+# the mode of s, with the log density relative to the mode written so that its
+# linear terms cancel exactly. The ratios X / X0 and (1 - X) / (1 - X0) to the
+# value X0 at the mode are carried through the chain in log space, so X - X0
+# keeps its relative accuracy however little X varies and wherever X0 lies.
+# NA when B is too spread out (min(g, d + 1) < 1/16) for the panel count to
+# stay small, or when the integrand still carries weight at the window's ends.
+.dist_kernel_var <- function(g, d, a = 1, b = 1, l = 1) {
+  d1 <- d + 1
+  w <- sqrt(1 / g + 1 / d1)                # sd of logit(B), roughly
+  if (!is.finite(w) || w > 4) return(NA_real_)
+  rho <- d1 / g
+  s0 <- log(g) - log(d1)                   # mode of logit(B)
+  half <- max(10 * w, 45 * w * w)          # the density is below exp(-45) beyond
+  npan <- ceiling(2 * half / min(w, 2))
+  edges <- seq(-half, half, length.out = npan + 1L)
+
+  # 16-point Gauss-Legendre rule on [-1, 1] (Golub-Welsch)
+  k <- seq_len(15L)
+  J <- matrix(0, 16L, 16L)
+  J[cbind(k, k + 1L)] <- J[cbind(k + 1L, k)] <- k / sqrt(4 * k * k - 1)
+  e <- eigen(J, symmetric = TRUE)
+  gx <- e$values
+  gw <- 2 * e$vectors[1L, ]^2
+
+  mid <- (edges[-1L] + edges[-length(edges)]) / 2
+  hw <- (edges[-1L] - edges[-length(edges)]) / 2
+  u <- as.vector(outer(gx, hw) + rep(mid, each = 16L))
+  wt <- as.vector(outer(gw, hw))
+
+  # log density of s = s0 + u relative to the mode, g log(B / B0) + d1 log((1 - B) / (1 - B0)).
+  # Near the mode, with B / B0 = 1 + e1 and (1 - B) / (1 - B0) = 1 + e2,
+  # g e1 + d1 e2 = 0 exactly, so only the log1pmx() parts remain.
+  near <- abs(u) <= 1
+  lw <- numeric(length(u))
+  lr <- numeric(length(u))                 # log(B / B0)
+  lrc <- numeric(length(u))                # log((1 - B) / (1 - B0))
+  un <- u[near]
+  em <- expm1(un)
+  e1 <- rho * em / (exp(un) + rho)
+  e2 <- -em / (rho + exp(un))
+  lw[near] <- g * .log1pmx(e1) + d1 * .log1pmx(e2)
+  lr[near] <- log1p(e1)
+  lrc[near] <- log1p(e2)
+  uf <- u[!near]
+  lr[!near] <- .log1pexp(-s0) - .log1pexp(-(s0 + uf))
+  lrc[!near] <- .log1pexp(s0) - .log1pexp(s0 + uf)
+  lw[!near] <- g * lr[!near] + d1 * lrc[!near]
+  wt <- wt * exp(lw)
+  wt <- wt / sum(wt)
+
+  # B -> V = B^(1/l) -> W = 1 - (1 - V)^(1/b) -> X = W^(1/a)
+  s <- list(L = -.log1pexp(-s0), Lc = -.log1pexp(s0), D = lr, Dc = lrc)
+  s <- .dist_chain_pow(s, 1 / l)
+  if (b != 1) s <- .dist_chain_flip(.dist_chain_pow(.dist_chain_flip(s), 1 / b))
+  s <- .dist_chain_pow(s, 1 / a)
+  # a step that overflowed leaves no usable node values
+  if (!all(is.finite(s$D[wt > 0])) || !all(is.finite(s$Dc[wt > 0]))) return(NA_real_)
+
+  # Var X = Z0^2 Var(expm1(DZ)) for Z = X or 1 - X, whichever is below 1/2
+  if (s$L <= -log(2)) {
+    LZ <- s$L; DZ <- s$D
+  } else {
+    LZ <- s$Lc; DZ <- s$Dc
+  }
+  pos <- wt > 0
+  if (!all(is.finite(DZ[pos]))) return(NA_real_)
+  S <- max(0, DZ[pos])
+  r <- if (S > 300) exp(DZ - S) - exp(-S) else expm1(DZ)
+  if (S <= 300) S <- 0
+  r[!pos] <- 0
+  dr <- wt * (r - sum(wt * r))^2
+  vr <- sum(dr)
+  # weight left at the window's ends means the window misses the moments' mass
+  ends <- c(seq_len(16L), length(u) + 1L - seq_len(16L))
+  if (!is.finite(vr) || sum(dr[ends]) > 1e-12 * vr) return(NA_real_)
+  if (vr == 0) return(0)
+  v <- exp(2 * (LZ + S) + log(vr))
+  if (is.finite(v)) v else NA_real_
 }
 
 
@@ -361,7 +518,8 @@ covariance.dist_gkw <- function(x, ...) {
   d <- x[["delta"]]; l <- x[["lambda"]]
   if (anyNA(c(a, b, g, d, l))) return(NA_real_)
   mu <- mean.dist_gkw(x)
-  .dist_quantile_var(qgkw, mu, alpha = a, beta = b, gamma = g, delta = d, lambda = l)
+  .dist_quantile_var(qgkw, mu, alpha = a, beta = b, gamma = g, delta = d, lambda = l,
+                     .kernel = list(g = g, d = d, a = a, b = b, l = l))
 }
 
 #' @exportS3Method distributional::log_likelihood
@@ -440,7 +598,8 @@ covariance.dist_bkw <- function(x, ...) {
   a <- x[["alpha"]]; b <- x[["beta"]]; g <- x[["gamma"]]; d <- x[["delta"]]
   if (anyNA(c(a, b, g, d))) return(NA_real_)
   mu <- mean.dist_bkw(x)
-  .dist_quantile_var(qbkw, mu, alpha = a, beta = b, gamma = g, delta = d)
+  .dist_quantile_var(qbkw, mu, alpha = a, beta = b, gamma = g, delta = d,
+                     .kernel = list(g = g, d = d, a = a, b = b))
 }
 
 #' @exportS3Method distributional::log_likelihood
@@ -518,7 +677,8 @@ covariance.dist_kkw <- function(x, ...) {
   a <- x[["alpha"]]; b <- x[["beta"]]; d <- x[["delta"]]; l <- x[["lambda"]]
   if (anyNA(c(a, b, d, l))) return(NA_real_)
   mu <- mean.dist_kkw(x)
-  .dist_quantile_var(qkkw, mu, alpha = a, beta = b, delta = d, lambda = l)
+  .dist_quantile_var(qkkw, mu, alpha = a, beta = b, delta = d, lambda = l,
+                     .kernel = list(g = 1, d = d, a = a, b = b, l = l))
 }
 
 #' @exportS3Method distributional::log_likelihood
@@ -595,7 +755,8 @@ covariance.dist_ekw <- function(x, ...) {
   a <- x[["alpha"]]; b <- x[["beta"]]; l <- x[["lambda"]]
   if (anyNA(c(a, b, l))) return(NA_real_)
   mu <- mean.dist_ekw(x)
-  .dist_quantile_var(qekw, mu, alpha = a, beta = b, lambda = l)
+  .dist_quantile_var(qekw, mu, alpha = a, beta = b, lambda = l,
+                     .kernel = list(g = 1, d = 0, a = a, b = b, l = l))
 }
 
 #' @exportS3Method distributional::log_likelihood
@@ -664,7 +825,15 @@ generate.dist_mc <- function(x, times, ...) {
 mean.dist_mc <- function(x, ...) {
   g <- x[["gamma"]]; d <- x[["delta"]]; l <- x[["lambda"]]
   if (anyNA(c(g, d, l))) return(NA_real_)
-  exp(lbeta(g + 1 / l, d + 1) - lbeta(g, d + 1))
+  lb1 <- lbeta(g + 1 / l, d + 1)
+  lb <- lbeta(g, d + 1)
+  # Each lbeta is accurate to eps relative, so the mean's relative error is
+  # eps (|lb1| + |lb|): at most 3.3e-13 for tiny shapes (|lbeta| <= ~745), and
+  # past 1e-12 only for large ones, where the quantile integral is accurate
+  if (isTRUE(.Machine$double.eps * (abs(lb1) + abs(lb)) > 1e-12)) {
+    return(.dist_quantile_mean(qmc, gamma = g, delta = d, lambda = l))
+  }
+  exp(lb1 - lb)
 }
 
 #' @exportS3Method distributional::covariance
@@ -672,12 +841,18 @@ covariance.dist_mc <- function(x, ...) {
   g <- x[["gamma"]]; d <- x[["delta"]]; l <- x[["lambda"]]
   if (anyNA(c(g, d, l))) return(NA_real_)
   lb <- lbeta(g, d + 1)
-  m1 <- exp(lbeta(g + 1 / l, d + 1) - lb)
-  m2 <- exp(lbeta(g + 2 / l, d + 1) - lb)
+  lb1 <- lbeta(g + 1 / l, d + 1)
+  lb2 <- lbeta(g + 2 / l, d + 1)
+  m1 <- exp(lb1 - lb)
+  m2 <- exp(lb2 - lb)
+  if (isTRUE(m2 == 0)) return(0)           # Var X <= E[X^2], which underflows
   v  <- m2 - m1 * m1
-  # m2 - m1^2 cancels for concentrated distributions
-  if (!is.finite(v) || v < 1e-4 * m1 * m1) {
-    return(.dist_quantile_var(qmc, m1, gamma = g, delta = d, lambda = l))
+  # m2 - m1^2 cancels for concentrated distributions, and the lbeta
+  # differences round to eps |lbeta| each: bound of the closed form's error
+  err <- 3 * .Machine$double.eps * (abs(lb2) + abs(lb1) + abs(lb)) * m2 / v
+  if (!is.finite(v) || v < 1e-4 * m1 * m1 || !isTRUE(err <= 1e-10)) {
+    return(.dist_quantile_var(qmc, mean.dist_mc(x), gamma = g, delta = d, lambda = l,
+                              .kernel = list(g = g, d = d, l = l)))
   }
   max(0, v)
 }
@@ -747,7 +922,14 @@ generate.dist_kw <- function(x, times, ...) {
 mean.dist_kw <- function(x, ...) {
   a <- x[["alpha"]]; b <- x[["beta"]]
   if (anyNA(c(a, b))) return(NA_real_)
-  exp(log(b) + lbeta(1 + 1 / a, b))
+  lb <- log(b)
+  lb1 <- lbeta(1 + 1 / a, b)
+  # The sum rounds to eps (|lb| + |lb1|), the mean's relative error; past
+  # 1e-12 the quantile integral is the more accurate
+  if (isTRUE(.Machine$double.eps * (abs(lb) + abs(lb1)) > 1e-12)) {
+    return(.dist_quantile_mean(qkw, alpha = a, beta = b))
+  }
+  exp(lb + lb1)
 }
 
 #' @exportS3Method distributional::covariance
@@ -755,12 +937,18 @@ covariance.dist_kw <- function(x, ...) {
   a <- x[["alpha"]]; b <- x[["beta"]]
   if (anyNA(c(a, b))) return(NA_real_)
   lb <- log(b)
-  m1 <- exp(lb + lbeta(1 + 1 / a, b))
-  m2 <- exp(lb + lbeta(1 + 2 / a, b))
+  lb1 <- lbeta(1 + 1 / a, b)
+  lb2 <- lbeta(1 + 2 / a, b)
+  m1 <- exp(lb + lb1)
+  m2 <- exp(lb + lb2)
+  if (isTRUE(m2 == 0)) return(0)           # Var X <= E[X^2], which underflows
   v  <- m2 - m1 * m1
-  # m2 - m1^2 cancels for concentrated distributions
-  if (!is.finite(v) || v < 1e-4 * m1 * m1) {
-    return(.dist_quantile_var(qkw, m1, alpha = a, beta = b))
+  # m2 - m1^2 cancels for concentrated distributions, and each log moment
+  # rounds to eps (|lb| + |lbeta|): bound of the closed form's error
+  err <- 3 * .Machine$double.eps * (2 * abs(lb) + abs(lb1) + abs(lb2)) * m2 / v
+  if (!is.finite(v) || v < 1e-4 * m1 * m1 || !isTRUE(err <= 1e-10)) {
+    return(.dist_quantile_var(qkw, mean.dist_kw(x), alpha = a, beta = b,
+                              .kernel = list(g = 1, d = 0, a = a, b = b)))
   }
   max(0, v)
 }
@@ -830,7 +1018,10 @@ generate.dist_beta_ <- function(x, times, ...) {
 mean.dist_beta_ <- function(x, ...) {
   g <- x[["gamma"]]; d <- x[["delta"]]
   if (anyNA(c(g, d))) return(NA_real_)
-  g / (g + d + 1)
+  s <- g + d + 1
+  if (is.finite(s)) return(g / s)
+  # g + d + 1 overflows: the same ratio in scaled form
+  1 / (1 + (d + 1) / g)
 }
 
 #' @exportS3Method distributional::covariance
@@ -839,7 +1030,15 @@ covariance.dist_beta_ <- function(x, ...) {
   if (anyNA(c(g, d))) return(NA_real_)
   dp1 <- d + 1
   s <- g + dp1
-  (g * dp1) / (s * s * (s + 1))
+  if (s < 1e100) return((g * dp1) / (s * s * (s + 1)))
+  # s^3 overflows: p^2 q / (g + p) with p = g / s and q = dp1 / s in scaled form
+  r <- dp1 / g
+  if (r <= 1) {
+    p <- 1 / (1 + r); q <- r / (1 + r)
+  } else {
+    p <- (1 / r) / (1 + 1 / r); q <- 1 / (1 + 1 / r)
+  }
+  p * q * (p / (g + p))
 }
 
 #' @exportS3Method distributional::log_likelihood

@@ -29,7 +29,7 @@ Hessian matrices for the five-parameter GKw distribution and its six
 implemented nested sub-families (seven distributions in total). The analytical derivatives are what set it apart from
 existing implementations of these distributions. All routines are
 implemented in C++ through `RcppArmadillo` [@Eddelbuettel2014; @eddelbuettel2011]
-and evaluated entirely in log space, which keeps them accurate for data
+and evaluated in log space, which keeps them accurate for data
 concentrated near the boundaries of $(0,1)$, where the naive algebra loses every
 significant digit. The analytical derivatives make gradient-based maximum
 likelihood estimation, observed-information standard errors and likelihood ratio
@@ -85,8 +85,10 @@ $\log w$ and $\log z$ through one stable kernel and implements every derivative
 in that form, so the score and Hessian stay accurate wherever the log-likelihood
 itself does.
 
-The family arises from the Kumaraswamy-G construction [@cordeiro2011;
-@nadarajah2012], and six nested parametric sub-families (plus the degenerate
+The family arises by applying the McDonald (generalized beta) generator to the
+Kumaraswamy distribution [@carrasco2010; @mcdonald1984]; it is related to, but
+distinct from, the Kumaraswamy-G family [@cordeiro2011; @nadarajah2012]. Six
+nested parametric sub-families (plus the degenerate
 Uniform(0,1) case at $\alpha=\beta=\gamma=\lambda=1, \delta=0$) follow from
 parameter constraints (\autoref{tab:subfamilies}). The McDonald case recovers the generalized beta of
 the first kind [@mcdonald1984], and the Beta distribution appears at
@@ -132,7 +134,9 @@ distribution conventions, with the sub-family name as suffix. The 21 likelihood
 functions `ll*`, `gr*` and `hs*` share the signature `(par, data)` and return the
 negative log-likelihood, its gradient and its Hessian, so they can be passed
 unchanged as the objective, gradient and Hessian arguments of R's optimizers.
-A further export, `gkwgetstartvalues()`, supplies moment-based starting values.
+Each family also has `fi*()`, its expected Fisher information, and `dist_*()`, a
+constructor for the `distributional` package. A further export,
+`gkwgetstartvalues()`, supplies moment-based starting values.
 
 Each sub-family has its own compiled routines instead of calling the GKw code
 with fixed parameters. This avoids evaluating terms that are constant under the
@@ -141,7 +145,8 @@ dimension, at the cost of duplicated algebra across the seven families. The six
 Kumaraswamy-based families compute $\log v$, $\log w$ and $\log z$ with the same
 $\log(1-e^{u})$ helper, and all seven share the parameter and boundary checks in
 one header, so the numerical safeguards live in a single place. The theory
-vignette derives the score and observed information for each sub-family in full.
+vignette derives the GKw score and observed information in full; those of the
+sub-families follow by parameter restriction.
 
 # Validation and Performance
 

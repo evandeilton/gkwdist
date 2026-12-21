@@ -16,7 +16,6 @@ Rcpp::NumericVector dbeta_(const arma::vec& x, const Rcpp::NumericVector& gamma,
 RcppExport SEXP _gkwdist_dbeta_(SEXP xSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP log_probSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type x(xSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type gamma(gammaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type delta(deltaSEXP);
@@ -30,7 +29,6 @@ Rcpp::NumericVector pbeta_(const arma::vec& q, const Rcpp::NumericVector& gamma,
 RcppExport SEXP _gkwdist_pbeta_(SEXP qSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type q(qSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type gamma(gammaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type delta(deltaSEXP);
@@ -45,7 +43,6 @@ Rcpp::NumericVector qbeta_(const arma::vec& p, const Rcpp::NumericVector& gamma,
 RcppExport SEXP _gkwdist_qbeta_(SEXP pSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type p(pSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type gamma(gammaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type delta(deltaSEXP);
@@ -73,7 +70,6 @@ double llbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data);
 RcppExport SEXP _gkwdist_llbeta(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(llbeta(par, data));
@@ -85,7 +81,6 @@ Rcpp::NumericVector grbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVe
 RcppExport SEXP _gkwdist_grbeta(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(grbeta(par, data));
@@ -97,7 +92,6 @@ Rcpp::NumericMatrix hsbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVe
 RcppExport SEXP _gkwdist_hsbeta(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(hsbeta(par, data));
@@ -109,7 +103,6 @@ Rcpp::NumericVector dbkw(const arma::vec& x, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_dbkw(SEXP xSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP log_probSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type x(xSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -125,7 +118,6 @@ Rcpp::NumericVector pbkw(const arma::vec& q, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_pbkw(SEXP qSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type q(qSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -142,7 +134,6 @@ Rcpp::NumericVector qbkw(const arma::vec& p, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_qbkw(SEXP pSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type p(pSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -174,7 +165,6 @@ double llbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data);
 RcppExport SEXP _gkwdist_llbkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(llbkw(par, data));
@@ -186,7 +176,6 @@ Rcpp::NumericVector grbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
 RcppExport SEXP _gkwdist_grbkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(grbkw(par, data));
@@ -198,7 +187,6 @@ Rcpp::NumericMatrix hsbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
 RcppExport SEXP _gkwdist_hsbkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(hsbkw(par, data));
@@ -210,7 +198,6 @@ Rcpp::NumericVector dmc(const arma::vec& x, const Rcpp::NumericVector& gamma, co
 RcppExport SEXP _gkwdist_dmc(SEXP xSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lambdaSEXP, SEXP log_probSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type x(xSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type gamma(gammaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type delta(deltaSEXP);
@@ -225,7 +212,6 @@ Rcpp::NumericVector pmc(const arma::vec& q, const Rcpp::NumericVector& gamma, co
 RcppExport SEXP _gkwdist_pmc(SEXP qSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lambdaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type q(qSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type gamma(gammaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type delta(deltaSEXP);
@@ -241,7 +227,6 @@ Rcpp::NumericVector qmc(const arma::vec& p, const Rcpp::NumericVector& gamma, co
 RcppExport SEXP _gkwdist_qmc(SEXP pSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lambdaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type p(pSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type gamma(gammaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type delta(deltaSEXP);
@@ -271,7 +256,6 @@ double llmc(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data);
 RcppExport SEXP _gkwdist_llmc(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(llmc(par, data));
@@ -283,7 +267,6 @@ Rcpp::NumericVector grmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
 RcppExport SEXP _gkwdist_grmc(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(grmc(par, data));
@@ -295,7 +278,6 @@ Rcpp::NumericMatrix hsmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
 RcppExport SEXP _gkwdist_hsmc(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(hsmc(par, data));
@@ -307,7 +289,6 @@ Rcpp::NumericVector dekw(const arma::vec& x, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_dekw(SEXP xSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP lambdaSEXP, SEXP log_probSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type x(xSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -322,7 +303,6 @@ Rcpp::NumericVector pekw(const arma::vec& q, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_pekw(SEXP qSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP lambdaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type q(qSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -338,7 +318,6 @@ Rcpp::NumericVector qekw(const arma::vec& p, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_qekw(SEXP pSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP lambdaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type p(pSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -368,7 +347,6 @@ double llekw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data);
 RcppExport SEXP _gkwdist_llekw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(llekw(par, data));
@@ -380,7 +358,6 @@ Rcpp::NumericVector grekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
 RcppExport SEXP _gkwdist_grekw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(grekw(par, data));
@@ -392,7 +369,6 @@ Rcpp::NumericMatrix hsekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
 RcppExport SEXP _gkwdist_hsekw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(hsekw(par, data));
@@ -481,7 +457,6 @@ Rcpp::NumericVector dgkw(const arma::vec& x, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_dgkw(SEXP xSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lambdaSEXP, SEXP log_probSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type x(xSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -498,7 +473,6 @@ Rcpp::NumericVector pgkw(const arma::vec& q, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_pgkw(SEXP qSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lambdaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type q(qSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -516,7 +490,6 @@ Rcpp::NumericVector qgkw(const arma::vec& p, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_qgkw(SEXP pSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP gammaSEXP, SEXP deltaSEXP, SEXP lambdaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type p(pSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -550,7 +523,6 @@ double llgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data);
 RcppExport SEXP _gkwdist_llgkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(llgkw(par, data));
@@ -562,7 +534,6 @@ Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
 RcppExport SEXP _gkwdist_grgkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(grgkw(par, data));
@@ -574,7 +545,6 @@ Rcpp::NumericMatrix hsgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
 RcppExport SEXP _gkwdist_hsgkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(hsgkw(par, data));
@@ -598,7 +568,6 @@ Rcpp::NumericVector dkkw(const arma::vec& x, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_dkkw(SEXP xSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP deltaSEXP, SEXP lambdaSEXP, SEXP log_probSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type x(xSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -614,7 +583,6 @@ Rcpp::NumericVector pkkw(const arma::vec& q, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_pkkw(SEXP qSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP deltaSEXP, SEXP lambdaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type q(qSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -631,7 +599,6 @@ Rcpp::NumericVector qkkw(const arma::vec& p, const Rcpp::NumericVector& alpha, c
 RcppExport SEXP _gkwdist_qkkw(SEXP pSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP deltaSEXP, SEXP lambdaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type p(pSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -663,7 +630,6 @@ double llkkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data);
 RcppExport SEXP _gkwdist_llkkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(llkkw(par, data));
@@ -675,7 +641,6 @@ Rcpp::NumericVector grkkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
 RcppExport SEXP _gkwdist_grkkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(grkkw(par, data));
@@ -687,7 +652,6 @@ Rcpp::NumericMatrix hskkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
 RcppExport SEXP _gkwdist_hskkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(hskkw(par, data));
@@ -699,7 +663,6 @@ Rcpp::NumericVector dkw(const arma::vec& x, const Rcpp::NumericVector& alpha, co
 RcppExport SEXP _gkwdist_dkw(SEXP xSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP log_probSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type x(xSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -713,7 +676,6 @@ Rcpp::NumericVector pkw(const arma::vec& q, const Rcpp::NumericVector& alpha, co
 RcppExport SEXP _gkwdist_pkw(SEXP qSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type q(qSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -728,7 +690,6 @@ Rcpp::NumericVector qkw(const arma::vec& p, const Rcpp::NumericVector& alpha, co
 RcppExport SEXP _gkwdist_qkw(SEXP pSEXP, SEXP alphaSEXP, SEXP betaSEXP, SEXP lower_tailSEXP, SEXP log_pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const arma::vec& >::type p(pSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type beta(betaSEXP);
@@ -756,7 +717,6 @@ double llkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data);
 RcppExport SEXP _gkwdist_llkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(llkw(par, data));
@@ -768,7 +728,6 @@ Rcpp::NumericVector grkw(const Rcpp::NumericVector& par, const Rcpp::NumericVect
 RcppExport SEXP _gkwdist_grkw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(grkw(par, data));
@@ -780,7 +739,6 @@ Rcpp::NumericMatrix hskw(const Rcpp::NumericVector& par, const Rcpp::NumericVect
 RcppExport SEXP _gkwdist_hskw(SEXP parSEXP, SEXP dataSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type par(parSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type data(dataSEXP);
     rcpp_result_gen = Rcpp::wrap(hskw(par, data));

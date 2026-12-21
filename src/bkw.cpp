@@ -187,7 +187,7 @@ static inline double bkw_mul_small_log(double log_small, double log_magnitude,
  * 
  * @note Exported as .dbkw_cpp for internal package use
  */
-// [[Rcpp::export(.dbkw_cpp)]]
+// [[Rcpp::export(.dbkw_cpp, rng = false)]]
 Rcpp::NumericVector dbkw(
     const arma::vec& x,
     const Rcpp::NumericVector& alpha,
@@ -298,6 +298,20 @@ Rcpp::NumericVector dbkw(
       if (exponent2 != 0.0) log_pdf += exponent2 * log_w;
     }
 
+    // Past GKW_LBETA_SADDLE the sums above round to eps * |logB|: the same
+    // density around the Beta(γ, δ+1) kernel at y = w, 1 - y = v^β, as in dgkw()
+    if (std::fabs(logB) > GKW_LBETA_SADDLE) {
+      const double K = gkw_log_beta_kernel(log_w, log_v_beta, g, d + 1.0, logB);
+      if (-log_x_alpha > 1.0 && exponent2 != 0.0) {
+        log_pdf = safe_log(a) - lx + log_w +
+          gkw_ratio_term(-log_x_alpha, safe_log(b), log_v, log_w) + K;
+      } else {
+        log_pdf = safe_log(a) + safe_log(b) + K;
+        if (a != 1.0) log_pdf += (a - 1.0) * lx;
+      }
+      if (b != 1.0) log_pdf += (b - 1.0) * log_v;
+    }
+
     // A density that is still not finite here is a genuine boundary value:
     // -Inf in log, 0 on the natural scale, which is what the fill already holds.
     if (!R_finite(log_pdf)) {
@@ -343,7 +357,7 @@ Rcpp::NumericVector dbkw(
  * 
  * @note Exported as .pbkw_cpp for internal package use
  */
-// [[Rcpp::export(.pbkw_cpp)]]
+// [[Rcpp::export(.pbkw_cpp, rng = false)]]
 Rcpp::NumericVector pbkw(
     const arma::vec& q,
     const Rcpp::NumericVector& alpha,
@@ -493,7 +507,7 @@ Rcpp::NumericVector pbkw(
  * 
  * @note Exported as .qbkw_cpp for internal package use
  */
-// [[Rcpp::export(.qbkw_cpp)]]
+// [[Rcpp::export(.qbkw_cpp, rng = false)]]
 Rcpp::NumericVector qbkw(
     const arma::vec& p,
     const Rcpp::NumericVector& alpha,
@@ -677,7 +691,8 @@ Rcpp::NumericVector rbkw(
     }
     
     // V ~ Beta(gamma, delta+1) as log(V) and log(1 - V); for small gamma the
-    // draw is made in log space, since V itself underflows.
+    // draw is made in log space, since V itself underflows, and for gamma far
+    // above delta + 1, since 1 - V is lost in V.
     double V, log_V, log_1mV;
     gkw_rbeta_log(g, d + 1.0, V, log_V, log_1mV);
 
@@ -724,7 +739,7 @@ Rcpp::NumericVector rbkw(
  * 
  * @note Exported as .llbkw_cpp for internal package use
  */
-// [[Rcpp::export(.llbkw_cpp)]]
+// [[Rcpp::export(.llbkw_cpp, rng = false)]]
 double llbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 4) {
@@ -800,6 +815,27 @@ double llbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Combine all terms
   double ll = ll_const + sum1 + sum2 + sum3 + sum_large;
 
+  // Past GKW_LBETA_SADDLE the sums round to n * eps * |logB|; sum the
+  // per-observation form of dbkw() with the saddle-point Beta kernel instead
+  if (std::fabs(logB) > GKW_LBETA_SADDLE) {
+    ll = 0.0;
+    for (size_t i = 0; i < n; i++) {
+      double log_x_alpha, log_v, log_v_beta, log_w;
+      bkw_log_chain(lx(i), a, b, log_x_alpha, log_v, log_v_beta, log_w);
+      const double K = gkw_log_beta_kernel(log_w, log_v_beta, g, d + 1.0, logB);
+      double lf;
+      if (-log_x_alpha > 1.0 && exp2 != 0.0) {
+        lf = safe_log(a) - lx(i) + log_w +
+          gkw_ratio_term(-log_x_alpha, log_b, log_v, log_w) + K;
+      } else {
+        lf = safe_log(a) + log_b + K;
+        if (a != 1.0) lf += (a - 1.0) * lx(i);
+      }
+      if (b != 1.0) lf += (b - 1.0) * log_v;
+      ll += lf;
+    }
+  }
+
   // Final validity check
   if (!std::isfinite(ll)) {
     return R_PosInf;
@@ -835,7 +871,7 @@ double llbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
  * 
  * @note Exported as .grbkw_cpp for internal package use
  */
-// [[Rcpp::export(.grbkw_cpp)]]
+// [[Rcpp::export(.grbkw_cpp, rng = false)]]
 Rcpp::NumericVector grbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 4) {
@@ -866,10 +902,10 @@ Rcpp::NumericVector grbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   int n = x.n_elem;
   Rcpp::NumericVector grad(4, 0.0);
 
-  // Digamma values for the Beta-function constant
-  double digamma_gamma = R::digamma(gamma);
-  double digamma_delta_plus_1 = R::digamma(delta + 1.0);
-  double digamma_sum = R::digamma(gamma + delta + 1.0);
+  // psi(gamma + delta + 1) - psi(gamma) and psi(gamma + delta + 1) - psi(delta + 1)
+  // for the Beta-function constant, without cancellation when one shape dominates
+  double dpsi_gamma = gkw_digamma_diff(gamma, delta + 1.0);
+  double dpsi_delta = gkw_digamma_diff(delta + 1.0, gamma);
 
   double term_beta_delta = beta * (delta + 1.0) - 1.0;
   double term_gamma = gamma - 1.0;
@@ -946,10 +982,10 @@ Rcpp::NumericVector grbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
     large_b / beta;
 
   // d_gamma = -n[psi(gamma) - psi(gamma+delta+1)] + sum log(w)
-  double d_gamma = -n * (digamma_gamma - digamma_sum) + sum_log_w;
+  double d_gamma = n * dpsi_gamma + sum_log_w;
 
   // d_delta = -n[psi(delta+1) - psi(gamma+delta+1)] + beta*sum log(v)
-  double d_delta = -n * (digamma_delta_plus_1 - digamma_sum) + beta * sum_log_v;
+  double d_delta = n * dpsi_delta + beta * sum_log_v;
 
   // Final validity check
   if (!std::isfinite(d_alpha) || !std::isfinite(d_beta) ||
@@ -992,7 +1028,7 @@ Rcpp::NumericVector grbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
  * 
  * @note Exported as .hsbkw_cpp for internal package use
  */
-// [[Rcpp::export(.hsbkw_cpp)]]
+// [[Rcpp::export(.hsbkw_cpp, rng = false)]]
 Rcpp::NumericMatrix hsbkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Initialize NaN matrix for error cases
   Rcpp::NumericMatrix nanH(4, 4);

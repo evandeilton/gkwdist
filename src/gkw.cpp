@@ -53,6 +53,9 @@
  * @date 2025-01-07
  * 
  * @references
+ * Carrasco, J. M. F., Ferrari, S. L. P., & Cordeiro, G. M. (2010). A new
+ * generalized Kumaraswamy distribution. arXiv:1004.0911.
+ *
  * Cordeiro, G. M., & de Castro, M. (2011). A new family of generalized
  * distributions. Journal of Statistical Computation and Simulation.
  * 
@@ -149,7 +152,7 @@ static inline void gkw_log_chain(double log_x, double alpha, double beta,
  * 
  * @note Exported as .dgkw_cpp for internal package use
  */
-// [[Rcpp::export(.dgkw_cpp)]]
+// [[Rcpp::export(.dgkw_cpp, rng = false)]]
 Rcpp::NumericVector dgkw(
     const arma::vec& x,
     const Rcpp::NumericVector& alpha,
@@ -353,7 +356,7 @@ Rcpp::NumericVector dgkw(
  * 
  * @note Exported as .pgkw_cpp for internal package use
  */
-// [[Rcpp::export(.pgkw_cpp)]]
+// [[Rcpp::export(.pgkw_cpp, rng = false)]]
 Rcpp::NumericVector pgkw(
     const arma::vec& q,
     const Rcpp::NumericVector& alpha,
@@ -528,7 +531,7 @@ Rcpp::NumericVector pgkw(
  * 
  * @note Exported as .qgkw_cpp for internal package use
  */
-// [[Rcpp::export(.qgkw_cpp)]]
+// [[Rcpp::export(.qgkw_cpp, rng = false)]]
 Rcpp::NumericVector qgkw(
     const arma::vec& p,
     const Rcpp::NumericVector& alpha,
@@ -712,7 +715,8 @@ Rcpp::NumericVector rgkw(
     }
     
     // V ~ Beta(gamma, delta+1) as log(V) and log(1 - V); for small gamma the
-    // draw is made in log space, since V itself underflows.
+    // draw is made in log space, since V itself underflows, and for gamma far
+    // above delta + 1, since 1 - V is lost in V.
     double vi, log_v, log_1mv;
     gkw_rbeta_log(g, d + 1.0, vi, log_v, log_1mv);
 
@@ -757,7 +761,7 @@ Rcpp::NumericVector rgkw(
  * 
  * @note Exported as .llgkw_cpp for internal package use
  */
-// [[Rcpp::export(.llgkw_cpp)]]
+// [[Rcpp::export(.llgkw_cpp, rng = false)]]
 double llgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   if (par.size() < 5) {
     return R_PosInf;
@@ -830,6 +834,34 @@ double llgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
       nd * (std::log(lambda) + std::log(alpha) - log_beta_term);
   
   double loglike = constant_term + term1 + term2 + term3 + term4 + term5;
+
+  // Past GKW_LBETA_SADDLE the sums round to n * eps * |lbeta|; sum the
+  // per-observation form of dgkw() with the saddle-point Beta kernel instead
+  if (std::fabs(log_beta_term) > GKW_LBETA_SADDLE) {
+    loglike = 0.0;
+    for (size_t i = 0; i < n; i++) {
+      double log_xi = std::log(x(i));
+      double log_x_alpha, log_v, log_v_beta, log_w, log_w_lambda, log_z;
+      gkw_log_chain(log_xi, alpha, beta, lambda,
+                    log_x_alpha, log_v, log_v_beta, log_w, log_w_lambda, log_z);
+      const double K = gkw_log_beta_kernel(log_w_lambda, log_z, gamma,
+                                           delta + 1.0, log_beta_term);
+      const double u = -log_x_alpha;
+      double lf;
+      if (u > 1.0 && gamma_lambda != 1.0) {
+        lf = std::log(lambda) + std::log(alpha) - log_xi + log_w_lambda +
+          gkw_ratio_term(u, log_beta, log_v, log_w) + K;
+        if (c2 != 0.0) lf += c2 * log_v;
+      } else {
+        lf = std::log(lambda) + std::log(alpha) + log_beta + K;
+        if (c1 != 0.0)     lf += c1 * log_xi;
+        if (c2 != 0.0)     lf += c2 * log_v;
+        if (lambda != 1.0) lf += (lambda - 1.0) * log_w;
+      }
+      loglike += lf;
+    }
+  }
+
   if (!std::isfinite(loglike)) {
     return R_PosInf;
   }
@@ -861,7 +893,7 @@ double llgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
  * 
  * @note Exported as .grgkw_cpp for internal package use
  */
-// [[Rcpp::export(.grgkw_cpp)]]
+// [[Rcpp::export(.grgkw_cpp, rng = false)]]
 Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   if (par.size() < 5) {
     gkw_warning("Parameter vector must have at least 5 elements for GKw");
@@ -964,8 +996,11 @@ Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
     double a_acc = 0.0;
     if (beta != 1.0) a_acc += (beta - 1.0) * std::exp(log_x_alpha - log_v);
     if (ca2 != 0.0)  a_acc -= ca2 * std::exp(log_x_alpha + log_v_beta_m1 - log_w);
-    if (ca3 != 0.0)  a_acc += ca3 * std::exp(log_x_alpha + log_v_beta_m1 +
-                                             log_w_lambda_m1 - log_z);
+    if (ca3 != 0.0) {
+      // ca3 joins the exponent once exp() alone overflows (z near 0, tiny lambda)
+      const double e3 = log_x_alpha + log_v_beta_m1 + log_w_lambda_m1 - log_z;
+      a_acc += (e3 < 700.0) ? ca3 * std::exp(e3) : std::exp(std::log(ca3) + e3);
+    }
     d_alpha -= log_xi * a_acc;
     
     // dl/dbeta = n/beta + sum log(v)
@@ -984,12 +1019,13 @@ Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
     }
   }
   
-  // dl/dgamma = -n[psi(g) - psi(g+d+1)] + lambda sum log(w)
-  double d_gamma = -nd * (R::digamma(gamma) - R::digamma(gamma + delta + 1.0)) +
+  // dl/dgamma = -n[psi(g) - psi(g+d+1)] + lambda sum log(w); the psi differences
+  // come from gkw_digamma_diff(), which does not cancel when gamma >> delta + 1
+  double d_gamma = nd * gkw_digamma_diff(gamma, delta + 1.0) +
     lambda * sum_log_w;
   
   // dl/ddelta = -n[psi(d+1) - psi(g+d+1)] + sum log(z)
-  double d_delta = -nd * (R::digamma(delta + 1.0) - R::digamma(gamma + delta + 1.0)) +
+  double d_delta = nd * gkw_digamma_diff(delta + 1.0, gamma) +
     sum_log_z;
   
   d_lambda += gamma * sum_log_w_lambda;
@@ -1049,7 +1085,7 @@ Rcpp::NumericVector grgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
  * 
  * @note Exported as .hsgkw_cpp for internal package use
  */
-// [[Rcpp::export(.hsgkw_cpp)]]
+// [[Rcpp::export(.hsgkw_cpp, rng = false)]]
 Rcpp::NumericMatrix hsgkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   if (par.size() < 5) {
     gkw_warning("Parameter vector must have at least 5 elements for GKw");

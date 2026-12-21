@@ -145,7 +145,7 @@ static inline double ekw_mul_small_log(double log_small, double log_magnitude,
  * 
  * @note Exported as .dekw_cpp for internal package use
  */
-// [[Rcpp::export(.dekw_cpp)]]
+// [[Rcpp::export(.dekw_cpp, rng = false)]]
 Rcpp::NumericVector dekw(
     const arma::vec& x,
     const Rcpp::NumericVector& alpha,
@@ -288,7 +288,7 @@ Rcpp::NumericVector dekw(
  * 
  * @note Exported as .pekw_cpp for internal package use
  */
-// [[Rcpp::export(.pekw_cpp)]]
+// [[Rcpp::export(.pekw_cpp, rng = false)]]
 Rcpp::NumericVector pekw(
     const arma::vec& q,
     const Rcpp::NumericVector& alpha,
@@ -408,7 +408,7 @@ Rcpp::NumericVector pekw(
  * 
  * @note Exported as .qekw_cpp for internal package use
  */
-// [[Rcpp::export(.qekw_cpp)]]
+// [[Rcpp::export(.qekw_cpp, rng = false)]]
 Rcpp::NumericVector qekw(
     const arma::vec& p,
     const Rcpp::NumericVector& alpha,
@@ -632,7 +632,7 @@ Rcpp::NumericVector rekw(
  * 
  * @note Exported as .llekw_cpp for internal package use
  */
-// [[Rcpp::export(.llekw_cpp)]]
+// [[Rcpp::export(.llekw_cpp, rng = false)]]
 double llekw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 3) return R_PosInf;
@@ -724,7 +724,7 @@ double llekw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
  * 
  * @note Exported as .grekw_cpp for internal package use
  */
-// [[Rcpp::export(.grekw_cpp)]]
+// [[Rcpp::export(.grekw_cpp, rng = false)]]
 Rcpp::NumericVector grekw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 3) {
@@ -849,7 +849,7 @@ Rcpp::NumericVector grekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
  * 
  * @note Exported as .hsekw_cpp for internal package use
  */
-// [[Rcpp::export(.hsekw_cpp)]]
+// [[Rcpp::export(.hsekw_cpp, rng = false)]]
 Rcpp::NumericMatrix hsekw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Initialize NaN matrix for error cases
   Rcpp::NumericMatrix nanH(3, 3);

@@ -116,7 +116,7 @@
  * 
  * @note Exported as .dmc_cpp for internal package use
  */
-// [[Rcpp::export(.dmc_cpp)]]
+// [[Rcpp::export(.dmc_cpp, rng = false)]]
 Rcpp::NumericVector dmc(
     const arma::vec& x,
     const Rcpp::NumericVector& gamma,
@@ -212,7 +212,16 @@ Rcpp::NumericVector dmc(
 
     // Assemble log-density
     double log_pdf = logCst + term1 + term2;
-    
+
+    // Past GKW_LBETA_SADDLE the sum rounds to eps * |logB|: write it as
+    // log(λ) + (λ - 1) log(x) + K with the Beta(γ, δ+1) kernel K at y = x^λ
+    if (std::fabs(logB) > GKW_LBETA_SADDLE) {
+      const double log_y = ll * lx;
+      log_pdf = safe_log(ll) +
+        gkw_log_beta_kernel(log_y, gkw_log1mexp(log_y), gg, dd + 1.0, logB);
+      if (ll != 1.0) log_pdf += (ll - 1.0) * lx;
+    }
+
     // Validate result
     if (!R_finite(log_pdf)) {
       continue;
@@ -256,7 +265,7 @@ Rcpp::NumericVector dmc(
  * 
  * @note Exported as .pmc_cpp for internal package use
  */
-// [[Rcpp::export(.pmc_cpp)]]
+// [[Rcpp::export(.pmc_cpp, rng = false)]]
 Rcpp::NumericVector pmc(
     const arma::vec& q,
     const Rcpp::NumericVector& gamma,
@@ -409,7 +418,7 @@ Rcpp::NumericVector pmc(
  * 
  * @note Exported as .qmc_cpp for internal package use
  */
-// [[Rcpp::export(.qmc_cpp)]]
+// [[Rcpp::export(.qmc_cpp, rng = false)]]
 Rcpp::NumericVector qmc(
     const arma::vec& p,
     const Rcpp::NumericVector& gamma,
@@ -585,11 +594,17 @@ Rcpp::NumericVector rmc(
     }
     
     // Generate U ~ Beta(γ, δ+1); for small γ the draw is made in log space,
-    // since U itself underflows.
+    // since U itself underflows, and for γ far above δ + 1, since 1 - U is lost.
     double U, log_U, log_1mU;
     if (gkw_rbeta_log(gg, dd + 1.0, U, log_U, log_1mU)) {
-      // X = exp(log(U) / λ) is exact even where U underflows
-      out(i) = std::exp(log_U / ll);
+      // X = exp(log(U) / λ) is exact even where U underflows. With U near 1 and
+      // log(1 - U) below log(DBL_MIN), log(U) ~ -exp(log(1 - U)) is divided by λ
+      // in log space, as in qmc(), since log(U) itself is subnormal.
+      if (log_1mU < LOG_DBL_MIN) {
+        out(i) = std::exp(-std::exp(log_1mU - std::log(ll)));
+      } else {
+        out(i) = std::exp(log_U / ll);
+      }
       continue;
     }
 
@@ -643,7 +658,7 @@ Rcpp::NumericVector rmc(
  * 
  * @note Exported as .llmc_cpp for internal package use
  */
-// [[Rcpp::export(.llmc_cpp)]]
+// [[Rcpp::export(.llmc_cpp, rng = false)]]
 double llmc(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 3) return R_PosInf;
@@ -715,7 +730,21 @@ double llmc(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   }
   
   double loglike = const_term + sum_term1 + sum_term2;
-  
+
+  // Past GKW_LBETA_SADDLE the sum rounds to n * eps * |log B|; sum the
+  // per-observation form of dmc() with the saddle-point Beta kernel instead
+  if (std::fabs(log_B) > GKW_LBETA_SADDLE) {
+    loglike = 0.0;
+    for (int i = 0; i < n; i++) {
+      const double log_xi = std::log(x(i));
+      const double log_y = lambda * log_xi;
+      double lf = log_lambda +
+        gkw_log_beta_kernel(log_y, gkw_log1mexp(log_y), gamma, delta + 1.0, log_B);
+      if (lambda != 1.0) lf += (lambda - 1.0) * log_xi;
+      loglike += lf;
+    }
+  }
+
   // Check for invalid results
   if (!std::isfinite(loglike)) return R_PosInf;
   
@@ -747,7 +776,7 @@ double llmc(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
  * 
  * @note Exported as .grmc_cpp for internal package use
  */
-// [[Rcpp::export(.grmc_cpp)]]
+// [[Rcpp::export(.grmc_cpp, rng = false)]]
 Rcpp::NumericVector grmc(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 3) {
@@ -777,28 +806,10 @@ Rcpp::NumericVector grmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   const double nd = static_cast<double>(n);
   Rcpp::NumericVector grad(3, 0.0);
 
-  // ψ via R::digamma at every argument. The former code substituted the
-  // two-term asymptotic form log(z) - 1/(2z) above three different thresholds
-  // -- γ > 100, δ > 100, γ+δ > 100 -- which truncates the expansion before the
-  // 1/(12z²) term and so is wrong by 8.33e-06 at z = 100, and by 1.30e-03 at
-  // z = 8 (a threshold on γ+δ can be crossed with γ itself as small as that).
-  // Each threshold put a step of n times that size into a different gradient
-  // component, at a different place. With the seven observations
-  // c(.1,.25,.4,.5,.6,.75,.9):
-  //
-  //   grmc(c(γ, 3, 1), x)[1]   γ = 99.999   5.9262333798
-  //                            γ = 100.001  5.9262971512
-  //     jump 6.38e-05, of which 5.83e-05 = 7 * 8.33e-06 is the discontinuity;
-  //     the largest step between neighbouring γ falls from 6.11e-05 to 2.72e-06
-  //     once the branch is gone. The step scales with n: at n = 2160 it is 0.018.
-  //
-  // Optimisers see a gradient that disagrees with its own objective across the
-  // step. R::digamma is accurate to 1e-16 over the whole range -- it uses the
-  // same asymptotic expansion with enough terms, after shifting the argument up
-  // -- so the substitution bought nothing.
-  double digamma_gamma = R::digamma(gamma);
-  double digamma_delta_plus_1 = R::digamma(delta + 1.0);
-  double digamma_gamma_delta_plus_1 = R::digamma(gamma + delta + 1.0);
+  // ψ(γ+δ+1) - ψ(γ) and ψ(γ+δ+1) - ψ(δ+1) through gkw_digamma_diff(), which
+  // does not cancel when one shape dominates.
+  double dpsi_gamma = gkw_digamma_diff(gamma, delta + 1.0);
+  double dpsi_delta = gkw_digamma_diff(delta + 1.0, gamma);
 
   // Initialize accumulators
   double sum_log_x = 0.0;
@@ -817,9 +828,11 @@ Rcpp::NumericVector grmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
     sum_log_v += log_v;
 
     // Term for the λ gradient: x^λ log(x) / (1 - x^λ). Guarded on delta != 0
-    // so an extreme boundary term never forms 0 * Inf = NaN.
+    // so an extreme boundary term never forms 0 * Inf = NaN. The product is
+    // formed in log space once exp() alone would overflow (1 - x^λ < 1e-304);
+    // log(x) <= -1.1e-16 for a double x < 1, so its magnitude argument is unused.
     if (delta != 0.0) {
-      sum_term_lambda += log_xi * std::exp(log_x_lambda - log_v);
+      sum_term_lambda += gkw_mul_small_log(log_xi, log_xi, log_x_lambda - log_v);
     }
   }
   
@@ -828,10 +841,10 @@ Rcpp::NumericVector grmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
   // =========================================================================
   
   // ∂ℓ/∂γ = -n[ψ(γ) - ψ(γ+δ+1)] + λ·Σlog(x)
-  double d_gamma = -nd * (digamma_gamma - digamma_gamma_delta_plus_1) + lambda * sum_log_x;
+  double d_gamma = nd * dpsi_gamma + lambda * sum_log_x;
   
   // ∂ℓ/∂δ = -n[ψ(δ+1) - ψ(γ+δ+1)] + Σlog(1-x^λ)
-  double d_delta = -nd * (digamma_delta_plus_1 - digamma_gamma_delta_plus_1) + sum_log_v;
+  double d_delta = nd * dpsi_delta + sum_log_v;
   
   // ∂ℓ/∂λ = n/λ + γ·Σlog(x) - δ·Σ[x^λ*log(x)/(1-x^λ)]
   double d_lambda = nd / lambda + gamma * sum_log_x;
@@ -879,7 +892,7 @@ Rcpp::NumericVector grmc(const Rcpp::NumericVector& par, const Rcpp::NumericVect
  * 
  * @note Exported as .hsmc_cpp for internal package use
  */
-// [[Rcpp::export(.hsmc_cpp)]]
+// [[Rcpp::export(.hsmc_cpp, rng = false)]]
 Rcpp::NumericMatrix hsmc(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Initialize NaN matrix for error cases
   Rcpp::NumericMatrix nanHess(3, 3);

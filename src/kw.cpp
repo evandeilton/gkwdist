@@ -120,7 +120,7 @@
  * 
  * @note Exported as .dkw_cpp for internal package use
  */
-// [[Rcpp::export(.dkw_cpp)]]
+// [[Rcpp::export(.dkw_cpp, rng = false)]]
 Rcpp::NumericVector dkw(
     const arma::vec& x,
     const Rcpp::NumericVector& alpha,
@@ -241,7 +241,7 @@ Rcpp::NumericVector dkw(
  * 
  * @note Exported as .pkw_cpp for internal package use
  */
-// [[Rcpp::export(.pkw_cpp)]]
+// [[Rcpp::export(.pkw_cpp, rng = false)]]
 Rcpp::NumericVector pkw(
     const arma::vec& q,
     const Rcpp::NumericVector& alpha,
@@ -355,7 +355,7 @@ Rcpp::NumericVector pkw(
  * 
  * @note Exported as .qkw_cpp for internal package use
  */
-// [[Rcpp::export(.qkw_cpp)]]
+// [[Rcpp::export(.qkw_cpp, rng = false)]]
 Rcpp::NumericVector qkw(
     const arma::vec& p,
     const Rcpp::NumericVector& alpha,
@@ -563,7 +563,7 @@ Rcpp::NumericVector rkw(
  * 
  * @note Exported as .llkw_cpp for internal package use
  */
-// [[Rcpp::export(.llkw_cpp)]]
+// [[Rcpp::export(.llkw_cpp, rng = false)]]
 double llkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 2) {
@@ -637,7 +637,7 @@ double llkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
  * 
  * @note Exported as .grkw_cpp for internal package use
  */
-// [[Rcpp::export(.grkw_cpp)]]
+// [[Rcpp::export(.grkw_cpp, rng = false)]]
 Rcpp::NumericVector grkw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 2) {
@@ -726,7 +726,7 @@ Rcpp::NumericVector grkw(const Rcpp::NumericVector& par, const Rcpp::NumericVect
  * 
  * @note Exported as .hskw_cpp for internal package use
  */
-// [[Rcpp::export(.hskw_cpp)]]
+// [[Rcpp::export(.hskw_cpp, rng = false)]]
 Rcpp::NumericMatrix hskw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Initialize NaN matrix for error cases
   Rcpp::NumericMatrix nanHess(2, 2);

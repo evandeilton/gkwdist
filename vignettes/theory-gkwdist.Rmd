@@ -651,7 +651,7 @@ The following regular reductions have the usual chi-squared limit provided the n
  &&\Rightarrow\ \Lambda_n\xrightarrow{d}\chi_2^2. \tag{3.20}
 \end{align}
 \]
-For the first two comparisons, this excludes, in particular, null points at which the full GKw representation loses identifiability.
+For the first two comparisons, this excludes, in particular, null points at which the full GKw representation loses identifiability. For BKw versus Beta it excludes \(\gamma=1\), where \(\beta\) and \(\delta\) are confounded through \(\beta(\delta+1)\), and it requires \(\delta>0\), since \(\delta=0\) lies on the boundary of the parameter space.
 
 The comparison KKw versus Kw is different. In distribution space, the Kw null inside KKw is the singular slice
 \[

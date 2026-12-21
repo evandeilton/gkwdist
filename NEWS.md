@@ -30,6 +30,39 @@
   kernel is taken in saddle-point form once `|lbeta(gamma, delta + 1)|`
   exceeds 1000. At `gamma = 7.3e54`, `delta = 1.1e4` the log-density was off
   by `3e-11`, now `3e-14`.
+* `dbeta_()`, `dbkw()`, `dmc()`, `llbeta()`, `llbkw()`, `llmc()`, and `llgkw()`
+  use the same saddle-point Beta kernel, so they agree with `dgkw()` and with
+  each other when the shapes are large (`dbeta_(x, 1e16, 1e10, log = TRUE)` at
+  the mode was off by `1.4e-5`).
+* `rgkw()`, `rbkw()`, and `rmc()` draw from the right distribution when `gamma`
+  is far above `delta + 1`; draws piled up at 1 from about `gamma = 1e15` on. The
+  random stream changes only where `delta + 1 < gamma / 2^20`.
+* `grgkw()`, `grbkw()`, `grmc()`, and `grbeta()` form the digamma differences
+  in their `gamma` and `delta` components without cancellation, which cost up
+  to all digits when one shape dominates. `grmc()` and `grgkw()` no longer
+  return `NaN` when `lambda` is tiny and `x` is next to 1.
+* `qbeta_()` is accurate to an ulp or two when both shapes are `1e18` or more,
+  through the Gaussian limit of the Beta distribution; it returned values off
+  by several percent, without a warning, from shapes near `1e80`, and leaked
+  `qbeta()` accuracy warnings from `1e18`.
+* The Fisher information quadrature of `fiekw()`, `fibkw()`, `fikkw()`, and
+  `figkw()` widens its window when the mass of the integrand lies beyond it
+  (small `beta` or `lambda`), and warns when it does not reach its tolerance.
+* `mean()` and `variance()` of `dist_*()` objects keep a relative accuracy of
+  about `1e-10` or better for concentrated distributions, with variances down
+  to `1e-90` and below: there the variance is integrated over the Beta kernel,
+  with the deviation from the mode carried in log space. The
+  closed-form means of `dist_mc()` and `dist_kw()` lost their digits for large
+  shapes (0.5 became 1), the quantile-based variance had a floor near `1e-28`
+  and was 0 where every quantile rounded to one value, and `dist_beta_()`
+  overflowed to 0 or `NaN`. When `min(gamma, delta + 1) < 1/16` the
+  quantile-based variance is kept.
+* `qbeta_()`, `qmc()`, `qbkw()`, and `qgkw()` no longer pass on `bpser`
+  warnings from `qbeta()` for upper-tail roots between `exp(-450)` and
+  `exp(-50)` with one shape
+  under 100 and the other at least `1e4`, and the log of a CDF tail next to 1
+  no longer warns when its complement underflows.
+* The deterministic functions no longer create or advance `.Random.seed`.
 
 # gkwdist 1.1.9
 

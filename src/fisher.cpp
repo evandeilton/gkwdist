@@ -316,14 +316,22 @@ inline bool gk15_fallback(const ScoreFn& score_fn, double t_max, double rtol,
   // Re-sum directly from the final positive-weighted subintervals to eliminate
   // incremental subtraction drift and guarantee exact PSD.
   std::fill(out, out + M, 0.0);
+  double final_err = 0.0;
   for (int s = 0; s < n_int; ++s) {
     for (int m = 0; m < M; ++m) out[m] += stack[s].K[m];
+    final_err += stack[s].err;
+  }
+  // The evaluation or interval budget ran out before the tolerance was met
+  if (final_err > rtol) {
+    gkw_warning("Fisher information quadrature did not reach its tolerance "
+                "(estimated relative error %.1e)", final_err);
   }
   return true;
 }
 
-// Primary progressive nested tanh-sinh quadrature on [-T_MAX, T_MAX] with
-// adaptive GK15 fallback if level 6 has not converged to rtol.
+// Primary progressive nested tanh-sinh quadrature on [-T_MAX, T_MAX], widened
+// where its ends still carry mass, with adaptive GK15 fallback if level 6 has
+// not converged to rtol.
 template <int P, typename ScoreFn>
 inline bool gkw_quad_fisher(const ScoreFn& score_fn,
                             double (&out)[P * (P + 1) / 2]) {
@@ -347,6 +355,40 @@ inline bool gkw_quad_fisher(const ScoreFn& score_fn,
     if (!eval_and_accum<P>(score_fn, -t, 1.0, raw)) return false;
     if (!eval_and_accum<P>(score_fn, +t, 1.0, raw)) return false;
   }
+
+  // [-T_MAX, T_MAX] reaches u = 1.7e-25 from either end. Where a diagonal
+  // entry still has mass there (tiny beta or lambda puts it near u = beta^lambda),
+  // the window widens in steps of h up to T_LIMIT, u = 1e-275, the last t whose
+  // weight is a normal double.
+  constexpr double T_LIMIT = 6.0;
+  auto end_heavy = [&](double t) -> int {   // 1 heavy, 0 light, -1 failure
+    double log_u, log_1mu, w_base, s[P];
+    int heavy = 0;
+    for (int side = 0; side < 2; ++side) {
+      const double ts = side ? t : -t;
+      tanh_sinh_map(ts, log_u, log_1mu, w_base);
+      if (w_base == 0.0) continue;
+      if (!score_fn(log_u, log_1mu, ts <= 0.0, s)) return -1;
+      for (int i = 0; i < P; ++i) {
+        if (h * w_base * s[i] * s[i] > RTOL * h * raw[diag_idx<P>(i)]) heavy = 1;
+      }
+    }
+    return heavy;
+  };
+  double t_max = k_max_1 * h;
+  for (int heavy = end_heavy(t_max); heavy != 0; heavy = end_heavy(t_max)) {
+    if (heavy < 0) return false;
+    if (t_max + h > T_LIMIT) {
+      gkw_warning("Fisher information quadrature: the integrand still carries "
+                  "mass at u = 1e-275, which is left out");
+      break;
+    }
+    t_max += h;
+    if (!eval_and_accum<P>(score_fn, -t_max, 1.0, raw)) return false;
+    if (!eval_and_accum<P>(score_fn, +t_max, 1.0, raw)) return false;
+  }
+  // Unwidened, the later levels keep their nodes out to T_MAX itself
+  if (t_max < T_MAX) t_max = T_MAX;
   for (int m = 0; m < M; ++m) prev[m] = h * raw[m];
 
   // Progressive halving: evaluate only new odd-index nodes at each level
@@ -355,7 +397,7 @@ inline bool gkw_quad_fisher(const ScoreFn& score_fn,
     h *= 0.5;
     if (level >= 5) Rcpp::checkUserInterrupt();
 
-    const int k_max = static_cast<int>(std::floor(T_MAX / h));
+    const int k_max = static_cast<int>(std::floor(t_max / h));
     for (int k = 1; k <= k_max; k += 2) {
       const double t = k * h;
       if (!eval_and_accum<P>(score_fn, -t, 1.0, raw)) return false;
@@ -380,7 +422,7 @@ inline bool gkw_quad_fisher(const ScoreFn& score_fn,
   }
 
   // Fallback to adaptive GK15 in t-space for sharp interior spikes
-  return gk15_fallback<P>(score_fn, T_MAX, RTOL, out);
+  return gk15_fallback<P>(score_fn, t_max, RTOL, out);
 }
 
 // ---------------------------------------------------------------------------

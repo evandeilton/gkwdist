@@ -108,10 +108,10 @@
  * 
  * Computes the density (or log-density) for the Beta distribution
  * at specified quantiles using GKw-consistent parameterization.
- * 
+ *
  * @param x Vector of quantiles (values in (0,1))
  * @param gamma Shape parameter vector (γ > 0)
- * @param delta Shape parameter vector (δ > 0)
+ * @param delta Shape parameter vector (δ ≥ 0)
  * @param log_prob If TRUE, returns log-density; otherwise returns density
  * 
  * @return NumericVector of density values (or log-density if log_prob=TRUE)
@@ -127,7 +127,7 @@
  * 
  * @note Exported as .dbeta_cpp for internal package use
  */
-// [[Rcpp::export(.dbeta_cpp)]]
+// [[Rcpp::export(.dbeta_cpp, rng = false)]]
 Rcpp::NumericVector dbeta_(
     const arma::vec& x,
     const Rcpp::NumericVector& gamma,
@@ -206,7 +206,12 @@ Rcpp::NumericVector dbeta_(
       }
       log_pdf += d * log_1_minus_x;
     }
-    
+    // The sum above rounds to eps * |lB|; past GKW_LBETA_SADDLE the
+    // saddle-point kernel replaces it
+    if (std::fabs(lB) > GKW_LBETA_SADDLE) {
+      log_pdf = gkw_log_beta_kernel(lx, std::log1p(-xx), g, d + 1.0, lB);
+    }
+
     // Validate result
     if (!R_finite(log_pdf)) {
       continue;
@@ -251,7 +256,7 @@ Rcpp::NumericVector dbeta_(
  * 
  * @note Exported as .pbeta_cpp for internal package use
  */
-// [[Rcpp::export(.pbeta_cpp)]]
+// [[Rcpp::export(.pbeta_cpp, rng = false)]]
 Rcpp::NumericVector pbeta_(
     const arma::vec& q,
     const Rcpp::NumericVector& gamma,
@@ -352,7 +357,7 @@ Rcpp::NumericVector pbeta_(
  * 
  * @note Exported as .qbeta_cpp for internal package use
  */
-// [[Rcpp::export(.qbeta_cpp)]]
+// [[Rcpp::export(.qbeta_cpp, rng = false)]]
 Rcpp::NumericVector qbeta_(
     const arma::vec& p,
     const Rcpp::NumericVector& gamma,
@@ -539,7 +544,7 @@ Rcpp::NumericVector rbeta_(
  * 
  * @note Exported as .llbeta_cpp for internal package use
  */
-// [[Rcpp::export(.llbeta_cpp)]]
+// [[Rcpp::export(.llbeta_cpp, rng = false)]]
 double llbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 2) {
@@ -580,7 +585,17 @@ double llbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   double loglike = cst;
   if (gamma != 1.0) loglike += (gamma - 1.0) * sum_lx;
   if (delta != 0.0) loglike += delta * sum_l1mx;
-  
+
+  // Past GKW_LBETA_SADDLE the sum above rounds to n * eps * |logB|; sum the
+  // saddle-point kernel of dbeta_() per observation instead
+  if (std::fabs(logB) > GKW_LBETA_SADDLE) {
+    loglike = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+      loglike += gkw_log_beta_kernel(std::log(x(i)), std::log1p(-x(i)),
+                                     gamma, delta + 1.0, logB);
+    }
+  }
+
   if (!std::isfinite(loglike)) {
     return R_PosInf;
   }
@@ -614,7 +629,7 @@ double llbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
  * 
  * @note Exported as .grbeta_cpp for internal package use
  */
-// [[Rcpp::export(.grbeta_cpp)]]
+// [[Rcpp::export(.grbeta_cpp, rng = false)]]
 Rcpp::NumericVector grbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Validate parameter vector length
   if (par.size() < 2) {
@@ -643,10 +658,10 @@ Rcpp::NumericVector grbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVe
   const double nd = static_cast<double>(n);
   Rcpp::NumericVector grad(2, 0.0);
   
-  // Calculate digamma terms with correct parameterization
-  double dig_g = R::digamma(gamma);
-  double dig_d = R::digamma(delta + 1.0);
-  double dig_gd = R::digamma(gamma + delta + 1.0);
+  // psi(g + d + 1) - psi(g) and psi(g + d + 1) - psi(d + 1), without the
+  // cancellation of subtracting two digammas when one shape dominates
+  double dpsi_g = gkw_digamma_diff(gamma, delta + 1.0);
+  double dpsi_d = gkw_digamma_diff(delta + 1.0, gamma);
   
   // Sum of log terms without 1.0 - x cancellation near 0
   double sum_lx = 0.0;
@@ -657,8 +672,8 @@ Rcpp::NumericVector grbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVe
   }
   
   // Gradient of log-likelihood
-  double d_gamma = -nd * (dig_g - dig_gd) + sum_lx;
-  double d_delta = -nd * (dig_d - dig_gd) + sum_l1mx;
+  double d_gamma = nd * dpsi_g + sum_lx;
+  double d_delta = nd * dpsi_d + sum_l1mx;
   
   if (!std::isfinite(d_gamma) || !std::isfinite(d_delta)) {
     gkw_warning("Gradient calculation produced non-finite values in grbeta");
@@ -704,7 +719,7 @@ Rcpp::NumericVector grbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVe
  * 
  * @note Exported as .hsbeta_cpp for internal package use
  */
-// [[Rcpp::export(.hsbeta_cpp)]]
+// [[Rcpp::export(.hsbeta_cpp, rng = false)]]
 Rcpp::NumericMatrix hsbeta(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   // Initialize NaN matrix for error cases
   Rcpp::NumericMatrix nanHess(2, 2);
