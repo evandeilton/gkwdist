@@ -36,11 +36,11 @@ in C++ via RcppArmadillo.
 · [view in the
 browser](https://evandeilton.github.io/gkwdist/cheatsheet/gkwdist-cheatsheet.html)
 
-Two pages covering the whole package: the nesting tree, all 49 functions
-in one matrix, the `d`/`p`/`q`/`r` contract, a gallery of the shapes the
-family reaches, the maximum-likelihood recipe, the per-family `par`
-ordering, and the nested-model map with likelihood-ratio degrees of
-freedom.
+Two pages covering the whole package: the nesting tree, the 49
+distribution and likelihood functions in one matrix, the `d`/`p`/`q`/`r`
+contract, a gallery of the shapes the family reaches, the
+maximum-likelihood recipe, the per-family `par` ordering, and the
+nested-model map with likelihood-ratio degrees of freedom.
 
 ## Installation
 
@@ -83,7 +83,7 @@ $`\alpha = \beta = \lambda = 1`$. The Kumaraswamy distribution is
 obtained from EKw by setting $`\lambda = 1`$, or from GKw by setting
 $`\gamma = 1`$, $`\delta = 0`$, $`\lambda = 1`$.
 
-### All 49 functions
+### Distribution and likelihood functions
 
 | Distribution | Code | Parameters | Functions |
 |:---|:--:|:---|:---|

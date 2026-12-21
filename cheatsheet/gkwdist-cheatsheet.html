@@ -409,10 +409,12 @@ ci  &lt;- est + outer(se, c(-1.96, 1.96))</pre>
       <h2>Return values under failure</h2>
       <table>
         <tr><th>Situation</th><th>ll*</th><th>gr* / hs*</th></tr>
-        <tr><td>Bad <code>par</code> (≤ 0, wrong length, <code>NA</code>)</td>
+        <tr><td>Bad <code>par</code> (≤ 0, <code>NA</code>)</td>
             <td><code><b>Inf</b></code></td><td><code><b>NaN</b></code></td></tr>
         <tr><td>Data outside (0,1)</td>
             <td><code><b>Inf</b></code> + warning</td><td><code><b>NaN</b></code></td></tr>
+        <tr><td>Wrong-length <code>par</code></td>
+            <td>error</td><td>error</td></tr>
       </table>
       <p class="mut" style="margin-top:.8mm">An infinite objective gives the optimiser no direction —
         it sits there reporting convergence. <b>Screen first:</b>
@@ -496,19 +498,22 @@ tab &lt;- do.call(rbind, tab); tab[order(tab[, "AIC"]), ]</pre>
         <tr><th>Full</th><th>Reduced</th><th>Constraint</th><th class="n">df</th></tr>
         <tr><td>gkw</td><td>bkw</td><td>λ = 1</td><td class="n">1</td></tr>
         <tr><td>gkw</td><td>kkw</td><td>γ = 1</td><td class="n">1</td></tr>
-        <tr><td>gkw</td><td>mc</td><td>α = β = 1</td><td class="n">2</td></tr>
+        <tr><td>gkw</td><td>mc</td><td>α = β = 1 <b>‡</b></td><td class="n">2</td></tr>
         <tr><td>bkw</td><td>beta</td><td>α = β = 1</td><td class="n">2</td></tr>
         <tr><td>kkw</td><td>ekw</td><td>δ = 0 <b>†</b></td><td class="n">1</td></tr>
         <tr><td>mc</td><td>beta</td><td>λ = 1</td><td class="n">1</td></tr>
         <tr><td>ekw</td><td>kw</td><td>λ = 1</td><td class="n">1</td></tr>
-        <tr><td>gkw</td><td>ekw</td><td>γ = 1, δ = 0 <b>†</b></td><td class="n">2</td></tr>
-        <tr><td>gkw</td><td>kw</td><td>γ = 1, δ = 0, λ = 1 <b>†</b></td><td class="n">3</td></tr>
-        <tr><td>gkw</td><td>beta</td><td>α = β = λ = 1</td><td class="n">3</td></tr>
+        <tr><td>gkw</td><td>ekw</td><td>γ = 1, δ = 0 <b>‡</b></td><td class="n">2</td></tr>
+        <tr><td>gkw</td><td>kw</td><td>γ = 1, δ = 0, λ = 1 <b>‡</b></td><td class="n">3</td></tr>
+        <tr><td>gkw</td><td>beta</td><td>α = β = λ = 1 <b>‡</b></td><td class="n">3</td></tr>
       </table>
       <pre style="margin-top:1mm">lrt &lt;- 2 * (fit_red$value - fit_full$value)
 pchisq(lrt, df, lower.tail = FALSE)</pre>
       <p><b>†</b> <code>δ = 0</code> is on the <b>boundary</b>, so <code>χ²(df)</code> is
         conservative: the null is <code>0.5·χ²(df−1) + 0.5·χ²(df)</code>.</p>
+      <p><b>‡</b> The null lies where the GKw information matrix is <b>singular</b>
+        (<code>δ = 0</code> or <code>β = 1</code>), so neither <code>χ²(df)</code> nor the
+        mixture applies. Use a parametric bootstrap, or test through a sub-family.</p>
       <p class="mut"><b>Not nested:</b> kw vs beta, ekw vs mc, bkw vs kkw. Compare those with AIC/BIC
         only.</p>
     </section>

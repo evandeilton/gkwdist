@@ -50,6 +50,76 @@
   kernel is taken in saddle-point form once `|lbeta(gamma, delta + 1)|`
   exceeds 1000. At `gamma = 7.3e54`, `delta = 1.1e4` the log-density was
   off by `3e-11`, now `3e-14`.
+- [`dbeta_()`](https://evandeilton.github.io/gkwdist/reference/dbeta_.md),
+  [`dbkw()`](https://evandeilton.github.io/gkwdist/reference/dbkw.md),
+  [`dmc()`](https://evandeilton.github.io/gkwdist/reference/dmc.md),
+  [`llbeta()`](https://evandeilton.github.io/gkwdist/reference/llbeta.md),
+  [`llbkw()`](https://evandeilton.github.io/gkwdist/reference/llbkw.md),
+  [`llmc()`](https://evandeilton.github.io/gkwdist/reference/llmc.md),
+  and
+  [`llgkw()`](https://evandeilton.github.io/gkwdist/reference/llgkw.md)
+  use the same saddle-point Beta kernel, so they agree with
+  [`dgkw()`](https://evandeilton.github.io/gkwdist/reference/dgkw.md)
+  and with each other when the shapes are large
+  (`dbeta_(x, 1e16, 1e10, log = TRUE)` at the mode was off by `1.4e-5`).
+- [`rgkw()`](https://evandeilton.github.io/gkwdist/reference/rgkw.md),
+  [`rbkw()`](https://evandeilton.github.io/gkwdist/reference/rbkw.md),
+  and [`rmc()`](https://evandeilton.github.io/gkwdist/reference/rmc.md)
+  draw from the right distribution when `gamma` is far above
+  `delta + 1`; draws piled up at 1 from about `gamma = 1e15` on. The
+  random stream changes only where `delta + 1 < gamma / 2^20`.
+- [`grgkw()`](https://evandeilton.github.io/gkwdist/reference/grgkw.md),
+  [`grbkw()`](https://evandeilton.github.io/gkwdist/reference/grbkw.md),
+  [`grmc()`](https://evandeilton.github.io/gkwdist/reference/grmc.md),
+  and
+  [`grbeta()`](https://evandeilton.github.io/gkwdist/reference/grbeta.md)
+  form the digamma differences in their `gamma` and `delta` components
+  without cancellation, which cost up to all digits when one shape
+  dominates.
+  [`grmc()`](https://evandeilton.github.io/gkwdist/reference/grmc.md)
+  and
+  [`grgkw()`](https://evandeilton.github.io/gkwdist/reference/grgkw.md)
+  no longer return `NaN` when `lambda` is tiny and `x` is next to 1.
+- [`qbeta_()`](https://evandeilton.github.io/gkwdist/reference/qbeta_.md)
+  is accurate to an ulp or two when both shapes are `1e18` or more,
+  through the Gaussian limit of the Beta distribution; it returned
+  values off by several percent, without a warning, from shapes near
+  `1e80`, and leaked [`qbeta()`](https://rdrr.io/r/stats/Beta.html)
+  accuracy warnings from `1e18`.
+- The Fisher information quadrature of
+  [`fiekw()`](https://evandeilton.github.io/gkwdist/reference/fiekw.md),
+  [`fibkw()`](https://evandeilton.github.io/gkwdist/reference/fibkw.md),
+  [`fikkw()`](https://evandeilton.github.io/gkwdist/reference/fikkw.md),
+  and
+  [`figkw()`](https://evandeilton.github.io/gkwdist/reference/figkw.md)
+  widens its window when the mass of the integrand lies beyond it (small
+  `beta` or `lambda`), and warns when it does not reach its tolerance.
+- [`mean()`](https://rdrr.io/r/base/mean.html) and `variance()` of
+  `dist_*()` objects keep a relative accuracy of about `1e-10` or better
+  for concentrated distributions, with variances down to `1e-90` and
+  below: there the variance is integrated over the Beta kernel, with the
+  deviation from the mode carried in log space. The closed-form means of
+  [`dist_mc()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  and
+  [`dist_kw()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  lost their digits for large shapes (0.5 became 1), the quantile-based
+  variance had a floor near `1e-28` and was 0 where every quantile
+  rounded to one value, and
+  [`dist_beta_()`](https://evandeilton.github.io/gkwdist/reference/dist_gkw.md)
+  overflowed to 0 or `NaN`. When `min(gamma, delta + 1) < 1/16` the
+  quantile-based variance is kept.
+- [`qbeta_()`](https://evandeilton.github.io/gkwdist/reference/qbeta_.md),
+  [`qmc()`](https://evandeilton.github.io/gkwdist/reference/qmc.md),
+  [`qbkw()`](https://evandeilton.github.io/gkwdist/reference/qbkw.md),
+  and
+  [`qgkw()`](https://evandeilton.github.io/gkwdist/reference/qgkw.md) no
+  longer pass on `bpser` warnings from
+  [`qbeta()`](https://rdrr.io/r/stats/Beta.html) for upper-tail roots
+  between `exp(-450)` and `exp(-50)` with one shape under 100 and the
+  other at least `1e4`, and the log of a CDF tail next to 1 no longer
+  warns when its complement underflows.
+- The deterministic functions no longer create or advance
+  `.Random.seed`.
 
 ## gkwdist 1.1.9
 
