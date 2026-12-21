@@ -57,7 +57,9 @@ For the Mc distribution, \\\alpha=1\\ and \\\beta=1\\. Therefore, the
 algorithm simplifies significantly:
 
 1.  Generate \\U \sim \mathrm{Beta}(\gamma, \delta+1)\\ using
-    [`rbeta`](https://rdrr.io/r/stats/Beta.html).
+    [`rbeta`](https://rdrr.io/r/stats/Beta.html), or for very small
+    \\\gamma\\ in log space from Gamma variates, so that \\U\\ does not
+    underflow.
 
 2.  Compute the Mc variate \\X = U^{1/\lambda}\\.
 

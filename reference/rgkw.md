@@ -61,8 +61,10 @@ as \$\$ X = \left\\ 1 - \left\[ 1 - V^{1/\lambda} \right\]^{1/\beta}
 
 The algorithm proceeds as follows:
 
-1.  Generate `V` from
-    `stats::rbeta(n, shape1 = gamma, shape2 = delta + 1)`.
+1.  Generate `V` from \\\mathrm{Beta}(\gamma, \delta+1)\\: with
+    [`rbeta`](https://rdrr.io/r/stats/Beta.html), or for very small
+    \\\gamma\\ in log space from Gamma variates, so that `V` does not
+    underflow.
 
 2.  Calculate \\v = V^{1/\lambda}\\.
 

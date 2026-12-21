@@ -112,7 +112,8 @@ If \(W \sim \mathrm{Beta}(\gamma, \delta+1)\), then
 \(X = \{1 - [1 - W^{1/\lambda}]^{1/\beta}\}^{1/\alpha}\) follows the
 GKw(\(\alpha, \beta, \gamma, \delta, \lambda\)) distribution.</p>
 <p>For the BKw distribution, \(\lambda=1\). Therefore, the algorithm simplifies to:</p><ol><li><p>Generate \(V \sim \mathrm{Beta}(\gamma, \delta+1)\) using
-<code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">rbeta</a></code>.</p></li>
+<code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">rbeta</a></code>, or for very small \(\gamma\) in log
+space from Gamma variates, so that \(V\) does not underflow.</p></li>
 <li><p>Compute the BKw variate \(X = \{1 - (1 - V)^{1/\beta}\}^{1/\alpha}\).</p></li>
 </ol><p>This procedure is implemented efficiently, handling parameter recycling as needed.</p>
     </div>

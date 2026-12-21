@@ -108,7 +108,8 @@ If \(W \sim \mathrm{Beta}(\gamma, \delta+1)\), then
 GKw(\(\alpha, \beta, \gamma, \delta, \lambda\)) distribution.</p>
 <p>For the Mc distribution, \(\alpha=1\) and \(\beta=1\). Therefore, the
 algorithm simplifies significantly:</p><ol><li><p>Generate \(U \sim \mathrm{Beta}(\gamma, \delta+1)\) using
-<code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">rbeta</a></code>.</p></li>
+<code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">rbeta</a></code>, or for very small \(\gamma\) in log
+space from Gamma variates, so that \(U\) does not underflow.</p></li>
 <li><p>Compute the Mc variate \(X = U^{1/\lambda}\).</p></li>
 </ol><p>This procedure is implemented efficiently, handling parameter recycling as needed.</p>
     </div>

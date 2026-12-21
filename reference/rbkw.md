@@ -62,7 +62,9 @@ For the BKw distribution, \\\lambda=1\\. Therefore, the algorithm
 simplifies to:
 
 1.  Generate \\V \sim \mathrm{Beta}(\gamma, \delta+1)\\ using
-    [`rbeta`](https://rdrr.io/r/stats/Beta.html).
+    [`rbeta`](https://rdrr.io/r/stats/Beta.html), or for very small
+    \\\gamma\\ in log space from Gamma variates, so that \\V\\ does not
+    underflow.
 
 2.  Compute the BKw variate \\X = \\1 - (1 -
     V)^{1/\beta}\\^{1/\alpha}\\.

@@ -110,7 +110,9 @@ $$
 X = \left\{ 1 - \left[ 1 - V^{1/\lambda} \right]^{1/\beta} \right\}^{1/\alpha}
 $$
 follows the GKw(\(\alpha, \beta, \gamma, \delta, \lambda\)) distribution.</p>
-<p>The algorithm proceeds as follows:</p><ol><li><p>Generate <code>V</code> from <code>stats::rbeta(n, shape1 = gamma, shape2 = delta + 1)</code>.</p></li>
+<p>The algorithm proceeds as follows:</p><ol><li><p>Generate <code>V</code> from \(\mathrm{Beta}(\gamma, \delta+1)\): with
+<code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">rbeta</a></code>, or for very small \(\gamma\) in log
+space from Gamma variates, so that <code>V</code> does not underflow.</p></li>
 <li><p>Calculate \(v = V^{1/\lambda}\).</p></li>
 <li><p>Calculate \(w = (1 - v)^{1/\beta}\).</p></li>
 <li><p>Calculate \(x = (1 - w)^{1/\alpha}\).</p></li>

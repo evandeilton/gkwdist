@@ -29,6 +29,14 @@
 
 ### Bug fixes
 
+- [`rbkw()`](https://evandeilton.github.io/gkwdist/reference/rbkw.md),
+  [`rgkw()`](https://evandeilton.github.io/gkwdist/reference/rgkw.md),
+  and [`rmc()`](https://evandeilton.github.io/gkwdist/reference/rmc.md)
+  no longer return a single repeated value when `gamma` is very small
+  (below about 0.1, or higher for very large `delta`); the Beta draw is
+  made in log space, so variates are exact wherever they are
+  representable, as with very large `alpha` or `lambda`. Output is
+  otherwise unchanged.
 - [`pbeta_()`](https://evandeilton.github.io/gkwdist/reference/pbeta_.md),
   [`pgkw()`](https://evandeilton.github.io/gkwdist/reference/pgkw.md),
   [`pbkw()`](https://evandeilton.github.io/gkwdist/reference/pbkw.md),
