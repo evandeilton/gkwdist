@@ -1,5 +1,56 @@
 # Changelog
 
+## gkwdist (development version)
+
+### Bug fixes
+
+- [`pgkw()`](https://evandeilton.github.io/gkwdist/reference/pgkw.md),
+  [`pbkw()`](https://evandeilton.github.io/gkwdist/reference/pbkw.md),
+  and [`pmc()`](https://evandeilton.github.io/gkwdist/reference/pmc.md)
+  with `lower.tail = TRUE` are correct when `gamma` is large. The CDF
+  depends on `1 - z`, where `z` is the argument of the Beta kernel, and
+  it is now taken through the reflected kernel in both tails; the lower
+  tail returned 1 where the true value is 0 or ordinary (for example
+  0.0047 at `gamma = 7.3e54`), and differed from `1 - upper` by up to
+  `4e-11` from `gamma` near `1e4`.
+- [`qgkw()`](https://evandeilton.github.io/gkwdist/reference/qgkw.md),
+  [`qbkw()`](https://evandeilton.github.io/gkwdist/reference/qbkw.md),
+  [`qmc()`](https://evandeilton.github.io/gkwdist/reference/qmc.md), and
+  [`qbeta_()`](https://evandeilton.github.io/gkwdist/reference/qbeta_.md)
+  invert the CDF when `gamma` is large: they returned 0, `NaN`, interior
+  values where the quantile is 1, or values several percent off. The
+  side of 1/2 on which the Beta root lies is settled before solving, the
+  root is checked against `p`, and a root that
+  [`qbeta()`](https://rdrr.io/r/stats/Beta.html) cannot deliver is found
+  by bracketed Newton steps. This also fixes `NaN` and wrong roots in
+  deep `log.p` tails and some
+  [`qbeta()`](https://rdrr.io/r/stats/Beta.html) failures at ordinary
+  `gamma`, such as `qbeta_(1e-300, 5e5, 0)`.
+- [`pgkw()`](https://evandeilton.github.io/gkwdist/reference/pgkw.md),
+  [`pbkw()`](https://evandeilton.github.io/gkwdist/reference/pbkw.md),
+  and [`pmc()`](https://evandeilton.github.io/gkwdist/reference/pmc.md)
+  are correct near `x = 1` when `gamma` is at least `1e10` and `delta`
+  is below 99: the Beta kernel follows its scaled Gamma limit there. The
+  log-scale CDF could be positive (`+13.4` against `-663` at
+  `gamma = 2.6e24`) or off by `5e-6` at `gamma = 1e16`, and the
+  quantiles solved against it were wrong.
+- [`pbeta_()`](https://evandeilton.github.io/gkwdist/reference/pbeta_.md),
+  [`pmc()`](https://evandeilton.github.io/gkwdist/reference/pmc.md),
+  [`pgkw()`](https://evandeilton.github.io/gkwdist/reference/pgkw.md),
+  and
+  [`pbkw()`](https://evandeilton.github.io/gkwdist/reference/pbkw.md)
+  return values instead of `NaN` when a shape is near `1e300` and the
+  other at most 1, or when both shapes are near the largest double.
+- [`qbeta_()`](https://evandeilton.github.io/gkwdist/reference/qbeta_.md)
+  returns 0, or the correct subnormal, where the quantile is below the
+  smallest normal double; it returned `5.6e-309` for some `p` when
+  `gamma` is very small or `delta` is very large.
+- [`dgkw()`](https://evandeilton.github.io/gkwdist/reference/dgkw.md)
+  keeps its digits when `gamma` and `delta` are both large: the Beta
+  kernel is taken in saddle-point form once `|lbeta(gamma, delta + 1)|`
+  exceeds 1000. At `gamma = 7.3e54`, `delta = 1.1e4` the log-density was
+  off by `3e-11`, now `3e-14`.
+
 ## gkwdist 1.1.9
 
 ### New features

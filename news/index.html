@@ -44,6 +44,24 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="gkwdist-development-version">gkwdist (development version)<a class="anchor" aria-label="anchor" href="#gkwdist-development-version"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/pgkw.html">pgkw()</a></code>, <code><a href="../reference/pbkw.html">pbkw()</a></code>, and <code><a href="../reference/pmc.html">pmc()</a></code> with <code>lower.tail = TRUE</code> are correct when <code>gamma</code> is large. The CDF depends on <code>1 - z</code>, where <code>z</code> is the argument of the Beta kernel, and it is now taken through the reflected kernel in both tails; the lower tail returned 1 where the true value is 0 or ordinary (for example 0.0047 at <code>gamma = 7.3e54</code>), and differed from <code>1 - upper</code> by up to <code>4e-11</code> from <code>gamma</code> near <code>1e4</code>.</li>
+<li>
+<code><a href="../reference/qgkw.html">qgkw()</a></code>, <code><a href="../reference/qbkw.html">qbkw()</a></code>, <code><a href="../reference/qmc.html">qmc()</a></code>, and <code><a href="../reference/qbeta_.html">qbeta_()</a></code> invert the CDF when <code>gamma</code> is large: they returned 0, <code>NaN</code>, interior values where the quantile is 1, or values several percent off. The side of 1/2 on which the Beta root lies is settled before solving, the root is checked against <code>p</code>, and a root that <code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">qbeta()</a></code> cannot deliver is found by bracketed Newton steps. This also fixes <code>NaN</code> and wrong roots in deep <code>log.p</code> tails and some <code><a href="https://rdrr.io/r/stats/Beta.html" class="external-link">qbeta()</a></code> failures at ordinary <code>gamma</code>, such as <code>qbeta_(1e-300, 5e5, 0)</code>.</li>
+<li>
+<code><a href="../reference/pgkw.html">pgkw()</a></code>, <code><a href="../reference/pbkw.html">pbkw()</a></code>, and <code><a href="../reference/pmc.html">pmc()</a></code> are correct near <code>x = 1</code> when <code>gamma</code> is at least <code>1e10</code> and <code>delta</code> is below 99: the Beta kernel follows its scaled Gamma limit there. The log-scale CDF could be positive (<code>+13.4</code> against <code>-663</code> at <code>gamma = 2.6e24</code>) or off by <code>5e-6</code> at <code>gamma = 1e16</code>, and the quantiles solved against it were wrong.</li>
+<li>
+<code><a href="../reference/pbeta_.html">pbeta_()</a></code>, <code><a href="../reference/pmc.html">pmc()</a></code>, <code><a href="../reference/pgkw.html">pgkw()</a></code>, and <code><a href="../reference/pbkw.html">pbkw()</a></code> return values instead of <code>NaN</code> when a shape is near <code>1e300</code> and the other at most 1, or when both shapes are near the largest double.</li>
+<li>
+<code><a href="../reference/qbeta_.html">qbeta_()</a></code> returns 0, or the correct subnormal, where the quantile is below the smallest normal double; it returned <code>5.6e-309</code> for some <code>p</code> when <code>gamma</code> is very small or <code>delta</code> is very large.</li>
+<li>
+<code><a href="../reference/dgkw.html">dgkw()</a></code> keeps its digits when <code>gamma</code> and <code>delta</code> are both large: the Beta kernel is taken in saddle-point form once <code>|lbeta(gamma, delta + 1)|</code> exceeds 1000. At <code>gamma = 7.3e54</code>, <code>delta = 1.1e4</code> the log-density was off by <code>3e-11</code>, now <code>3e-14</code>.</li>
+</ul></div>
+</div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.9" id="gkwdist-119">gkwdist 1.1.9<a class="anchor" aria-label="anchor" href="#gkwdist-119"></a></h2>
 <div class="section level3">
 <h3 id="new-features-1-1-9">New features<a class="anchor" aria-label="anchor" href="#new-features-1-1-9"></a></h3>
