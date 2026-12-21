@@ -334,14 +334,20 @@ Rcpp::NumericVector pmc(
     // of the same exponent that produces x^lambda, at full relative accuracy.
     // Reflecting sends the small quantity into pbeta and the large one out of
     // it. Below the crossover the direct form is already the one holding the
-    // small quantity, so it is left exactly as it was: the lower tail never
-    // changes, and neither does any upper tail with x^lambda <= 1/2.
-    // LOG1MEXP_CROSSOVER is -log(2), the same crossover gkw_log1mexp() uses to
-    // decide which of x^lambda and 1 - x^lambda a double can hold.
+    // small quantity and is used for both tails. LOG1MEXP_CROSSOVER is -log(2),
+    // the same crossover gkw_log1mexp() uses to decide which of x^lambda and
+    // 1 - x^lambda a double can hold.
+    //
+    // The lower tail on the probability scale is reflected as well whenever
+    // x^lambda is rounded (lambda != 1): its value depends on 1 - x^lambda, and
+    // the rounding error of 1.1e-16 is multiplied by the slope of the CDF, of
+    // order gamma. With lambda = 1 the argument is x itself, exact, and the
+    // direct call is R::pbeta on the same argument.
     const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
     double log_x = std::log(xx);
     double log_xpow = ll * log_x;
-    if ((!lower_tail || log_p) && log_xpow > LOG1MEXP_CROSSOVER) {
+    const bool reflect = !lower_tail || log_p || ll != 1.0;
+    if (reflect && log_xpow > LOG1MEXP_CROSSOVER) {
       // Reflect through I_y(g, d+1) = 1 - I_{1-y}(d+1, g) for both upper tail
       // and log lower tail near 1, bridging subnormal 1 - x^lambda (including
       // when ll * log(x) itself underflows) via log space.
@@ -471,21 +477,27 @@ Rcpp::NumericVector qmc(
     // quantile, as in qbkw(). Below DBL_MIN, R::qbeta returned 0 while
     // x = y^(1/lambda) is ordinary for large lambda; gkw_log_qbeta_tiny()
     // carries y through the leading term of the incomplete beta there.
-    double y = R::qbeta(pp, gg, dd + 1.0, lower_tail, log_p);
+    //
+    // The side of 1/2 comes from gkw_qbeta_upper_half(), so R::qbeta is only
+    // asked for a root at most 1/2.
     const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
-    if (y > 0.5) {
+    if (gkw_qbeta_upper_half(pp, gg, dd + 1.0, lower_tail, log_p)) {
       double log_y, log_1my;
-      gkw_log_qbeta(pp, gg, dd + 1.0, lower_tail, log_p, log_y, log_1my);
+      gkw_log_qbeta_upper(pp, gg, dd + 1.0, lower_tail, log_p, log_y, log_1my);
       if (log_1my < LOG_DBL_MIN) {
         // log(y) = log(1 - exp(log_1my)) ~ -exp(log_1my); divide by ll in log space
         out(i) = std::exp(-std::exp(log_1my - std::log(ll)));
       } else {
         out(i) = std::exp(log_y / ll);
       }
-    } else if (y < DBL_MIN_NORMAL) {
-      out(i) = std::exp(gkw_log_qbeta_tiny(pp, gg, dd + 1.0, lower_tail, log_p) / ll);
     } else {
-      out(i) = std::pow(y, 1.0 / ll);
+      double log_y;
+      const double y = gkw_qbeta_small_root(pp, gg, dd + 1.0, lower_tail, log_p, log_y);
+      if (y < DBL_MIN_NORMAL) {
+        out(i) = std::exp(log_y / ll);
+      } else {
+        out(i) = std::pow(y, 1.0 / ll);
+      }
     }
   }
   
