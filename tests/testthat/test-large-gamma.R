@@ -69,10 +69,10 @@ test_that("Beta quantiles where R's qbeta fails in one orientation", {
 })
 
 test_that("small second shape with gamma >= 1e10 follows the Gamma limit", {
-  # log-scale CDF near x = 1, against mpmath
+  # log-scale CDF near x = 1, against mpmath; one ulp of x moves it by 4e-13
   expect_rel(pbkw(0.99793016584147718, 0.94112687544635443, 7.9639912004687705,
                   2.5628216539466183e24, 0.3392867112300699, log.p = TRUE),
-             -663.25633719075529, tol = 1e-13)
+             -663.25633719075529, tol = 2e-12)
   expect_rel(qbkw(exp(-663.25633719075529), 0.94112687544635443, 7.9639912004687705,
                   2.5628216539466183e24, 0.3392867112300699),
              0.99793016584147718, tol = 1e-13)
@@ -111,9 +111,9 @@ test_that("Beta quantiles at extreme shapes return the root, not NaN", {
   # tiny first shape with b near DBL_MAX, against mpmath
   expect_rel(suppressWarnings(qbeta_(-1e4, 1e-300, 1e308 - 1, lower.tail = FALSE, log.p = TRUE)),
              9.3000865856038649e-305, tol = 1e-13)
-  # subnormal root kept to full precision, against mpmath
+  # subnormal root, against mpmath; the log-scale floor is |log y| eps = 1.6e-13
   expect_rel(qbeta_(1e-300, 0.97686499218109135, 3.9853688323838092),
-             1.5636271880680061e-308, tol = 1e-14)
+             1.5636271880680061e-308, tol = 2e-13)
 })
 
 # Seeded log-uniform scan over all seven families
