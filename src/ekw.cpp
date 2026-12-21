@@ -117,7 +117,6 @@ static inline double ekw_mul_small_log(double log_small, double log_magnitude,
   return -std::exp(gkw_log_neg_log1mexp(log_magnitude, log_small) + E);
 }
 
-
 // ============================================================================
 // PROBABILITY DENSITY FUNCTION
 // ============================================================================
@@ -230,10 +229,22 @@ Rcpp::NumericVector dekw(
     //
     // A coefficient that is exactly zero contributes nothing even where its
     // log is -Inf at the boundary of the support; writing 0 * -Inf gives NaN.
-    double log_pdf = ll + la + lb;
-    if (a != 1.0) log_pdf += (a - 1.0) * lx;
-    if (b != 1.0) log_pdf += (b - 1.0) * log_v;
-    if (l != 1.0) log_pdf += (l - 1.0) * log_w;
+    double log_pdf;
+    const double u = -log_xalpha;
+    if (u > 1.0 && l != 1.0) {
+      // log(b) - u - log(w) is O(1) but a sum of terms of size u: regrouped as
+      // -log(x) + lambda*log(w) + gkw_ratio_term(). With lambda = 1 there is no
+      // log(w) term, log f is of size u itself and the direct form is exact.
+      log_pdf = ll + la - lx;
+      if (b != 1.0) log_pdf += (b - 1.0) * log_v;
+      log_pdf += gkw_ratio_term(u, lb, log_v, log_w);
+      log_pdf += l * log_w;
+    } else {
+      log_pdf = ll + la + lb;
+      if (a != 1.0) log_pdf += (a - 1.0) * lx;
+      if (b != 1.0) log_pdf += (b - 1.0) * log_v;
+      if (l != 1.0) log_pdf += (l - 1.0) * log_w;
+    }
     
     // Validate result
     if (!R_finite(log_pdf)) {
@@ -650,9 +661,23 @@ double llekw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   double sum_term1 = 0.0;  // (α-1) * Σlog(x)
   double sum_term2 = 0.0;  // (β-1) * Σlog(v)
   double sum_term3 = 0.0;  // (λ-1) * Σlog(w)
+  double sum_large = 0.0;  // regrouped terms where -alpha*log(x) > 1
 
   for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
+
+    // Large -alpha*log(x): same regrouping as dekw(), log(beta) moves into
+    // gkw_ratio_term(); lambda = 1 has no log(w) term to cancel.
+    const double log_x_alpha_i = alpha * log_xi;
+    if (-log_x_alpha_i > 1.0 && lambda != 1.0) {
+      double log_x_alpha, log_v, log_v_beta, log_w;
+      ekw_log_chain(log_xi, alpha, beta, log_x_alpha, log_v, log_v_beta, log_w);
+      if (beta != 1.0) sum_term2 += (beta - 1.0) * log_v;
+      sum_large += (gkw_ratio_term(-log_x_alpha, log_beta, log_v, log_w) -
+                    log_beta) - log_xi +
+        lambda * log_w;
+      continue;
+    }
 
     // Term 1: (α-1) * log(x)
     if (alpha != 1.0) sum_term1 += (alpha - 1.0) * log_xi;
@@ -667,7 +692,7 @@ double llekw(const Rcpp::NumericVector& par, const Rcpp::NumericVector& data) {
   }
 
   // Combine all terms
-  double loglike = const_term + sum_term1 + sum_term2 + sum_term3;
+  double loglike = const_term + sum_term1 + sum_term2 + sum_term3 + sum_large;
 
   if (!std::isfinite(loglike)) return R_PosInf;
 
@@ -734,12 +759,30 @@ Rcpp::NumericVector grekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   double d_beta = nd / beta;
   double d_lambda = nd / lambda;
 
+  // Sums of the log-scale scores where -alpha*log(x) > 1, and their count
+  double G[3] = {0.0, 0.0, 0.0};
+  int n_large = 0;
+  const double log_alpha = std::log(alpha), log_beta = std::log(beta);
+  const double log_lambda = std::log(lambda);
   for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
-    d_alpha += log_xi;
 
     double log_x_alpha, log_v, log_v_beta, log_w;
     ekw_log_chain(log_xi, alpha, beta, log_x_alpha, log_v, log_v_beta, log_w);
+
+    const double u = -log_x_alpha;
+    if (u > 1.0) {
+      // Log-scale score through the recursion, converted after the loop
+      const GkwLargeU ls(u, log_alpha, log_xi, beta, log_beta, lambda,
+                         log_lambda, log_v, log_v_beta, log_w, 1.0, 0.0,
+                         false);
+      G[0] += ls.g_a;
+      G[1] += ls.g_b;
+      G[2] += ls.g_l;
+      ++n_large;
+      continue;
+    }
+    d_alpha += log_xi;
     d_beta += log_v;
     d_lambda += log_w;
 
@@ -754,6 +797,14 @@ Rcpp::NumericVector grekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
       d_alpha += (lambda - 1.0) * Q;
       d_beta  += (lambda - 1.0) * R;
     }
+  }
+
+  // Those observations contribute g/theta in place of their 1/theta in
+  // n/theta; when all of them do, n/theta cancels exactly
+  if (n_large > 0) {
+    d_alpha  = (d_alpha  - n_large / alpha)  + G[0] / alpha;
+    d_beta   = (d_beta   - n_large / beta)   + G[1] / beta;
+    d_lambda = (d_lambda - n_large / lambda) + G[2] / lambda;
   }
 
   // A component that is still not finite here is a genuine boundary, and the
@@ -839,11 +890,32 @@ Rcpp::NumericMatrix hsekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
   H(1, 1) = -nd / (beta * beta);     // -n/beta^2
   H(2, 2) = -nd / (lambda * lambda); // -n/lambda^2
 
+  // Sums of the log-scale terms where -alpha*log(x) > 1, and their count
+  double S[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+  int n_large = 0;
+  const double log_alpha = std::log(alpha), log_beta = std::log(beta);
+  const double log_lambda = std::log(lambda);
   for (size_t i = 0; i < n; i++) {
     double log_xi = std::log(x(i));
 
     double log_x_alpha, log_v, log_v_beta, log_w;
     ekw_log_chain(log_xi, alpha, beta, log_x_alpha, log_v, log_v_beta, log_w);
+
+    const double u = -log_x_alpha;
+    if (u > 1.0) {
+      // Log-scale second derivatives, converted after the loop
+      const GkwLargeU ls(u, log_alpha, log_xi, beta, log_beta, lambda,
+                         log_lambda, log_v, log_v_beta, log_w, 1.0, 0.0,
+                         true);
+      S[0] += ls.n_aa;
+      S[1] += ls.h_ab;
+      S[2] += ls.h_al;
+      S[3] += ls.n_bb;
+      S[4] += ls.h_bl;
+      S[5] += ls.n_ll;
+      ++n_large;
+      continue;
+    }
 
     double P  = -log_xi * std::exp(log_x_alpha - log_v);
     double PS =  log_xi * std::exp(log_x_alpha + (beta - 1.0) * log_v - log_w);
@@ -873,6 +945,18 @@ Rcpp::NumericMatrix hsekw(const Rcpp::NumericVector& par, const Rcpp::NumericVec
     H(0, 1) += P;
     H(0, 2) += Q;
     H(1, 2) += R;
+  }
+
+  // Natural scale: (h_ij - [i == j] g_i) / (theta_i theta_j). The -1/theta^2
+  // already in each diagonal is part of -g_i and is taken back out.
+  if (n_large > 0) {
+    const double aa = alpha * alpha, bb = beta * beta, l2 = lambda * lambda;
+    H(0, 0) = (H(0, 0) + n_large / aa) + S[0] / aa;
+    H(0, 1) += S[1] / (alpha * beta);
+    H(0, 2) += S[2] / (alpha * lambda);
+    H(1, 1) = (H(1, 1) + n_large / bb) + S[3] / bb;
+    H(1, 2) += S[4] / (beta * lambda);
+    H(2, 2) = (H(2, 2) + n_large / l2) + S[5] / l2;
   }
 
   // Symmetrize once after accumulation

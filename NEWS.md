@@ -19,6 +19,10 @@
 * `d*()`, `p*()`, and `q*()` take `dim`, `names`, and `ts` attributes from the
   first argument as long as the result, as base R does. `dkw(0.5, c(a = 1), 2)`
   no longer returns a named value.
+* `dgkw()`, `dkkw()`, `dbkw()`, `dekw()`, and their `ll*()`, `gr*()`, `hs*()`
+  and `fi*()` functions keep full accuracy when `alpha * -log(x)` is very large.
+  The log-density lost about `1e-16 * alpha * -log(x)` in absolute terms, which
+  reached 0.1 to 0.5 for values near `1e15` where the density is ordinary.
 
 # gkwdist 1.1.8
 
