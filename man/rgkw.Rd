@@ -50,7 +50,9 @@ follows the GKw(\eqn{\alpha, \beta, \gamma, \delta, \lambda}) distribution.
 
 The algorithm proceeds as follows:
 \enumerate{
-\item Generate \code{V} from \code{stats::rbeta(n, shape1 = gamma, shape2 = delta + 1)}.
+\item Generate \code{V} from \eqn{\mathrm{Beta}(\gamma, \delta+1)}: with
+\code{\link[stats]{rbeta}}, or for very small \eqn{\gamma} in log
+space from Gamma variates, so that \code{V} does not underflow.
 \item Calculate \eqn{v = V^{1/\lambda}}.
 \item Calculate \eqn{w = (1 - v)^{1/\beta}}.
 \item Calculate \eqn{x = (1 - w)^{1/\alpha}}.

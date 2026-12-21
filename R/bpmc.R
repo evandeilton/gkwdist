@@ -444,7 +444,8 @@ qmc <- function(p, gamma = 1, delta = 0, lambda = 1, lower.tail = TRUE, log.p = 
 #' algorithm simplifies significantly:
 #' \enumerate{
 #'   \item Generate \eqn{U \sim \mathrm{Beta}(\gamma, \delta+1)} using
-#'         \code{\link[stats]{rbeta}}.
+#'         \code{\link[stats]{rbeta}}, or for very small \eqn{\gamma} in log
+#'         space from Gamma variates, so that \eqn{U} does not underflow.
 #'   \item Compute the Mc variate \eqn{X = U^{1/\lambda}}.
 #' }
 #' This procedure is implemented efficiently, handling parameter recycling as needed.

@@ -572,9 +572,15 @@ Rcpp::NumericVector rmc(
       continue;
     }
     
-    // Generate U ~ Beta(γ, δ+1)
-    double U = R::rbeta(gg, dd + 1.0);
-    
+    // Generate U ~ Beta(γ, δ+1); for small γ the draw is made in log space,
+    // since U itself underflows.
+    double U, log_U, log_1mU;
+    if (gkw_rbeta_log(gg, dd + 1.0, U, log_U, log_1mU)) {
+      // X = exp(log(U) / λ) is exact even where U underflows
+      out(i) = std::exp(log_U / ll);
+      continue;
+    }
+
     // Transform: X = U^(1/λ) in log space (avoids 1/λ underflow for huge λ)
     double xval;
     if (ll == 1.0) {

@@ -260,6 +260,47 @@ inline double gkw_log_inv_link(double log_w, double beta) {
 }
 
 /**
+ * gkw_rbeta_log: one draw V ~ Beta(a, b) returned as V, log(V) and log(1 - V).
+ *
+ * R::rbeta returns V itself, and log V ~ log(U) / a for small a, so V
+ * underflows with probability about (DBL_MIN * b)^a. Where that probability
+ * exceeds 1e-30 (a below about 0.0975 for b = 1) the draw is built in log space
+ * as V = G_a / (G_a + G_b) from Gamma variates, with
+ * log G_a = log G_{a+1} + log(U) / a; elsewhere it is R::rbeta.
+ * Returns true when the log-space route was taken.
+ */
+inline bool gkw_rbeta_log(double a, double b,
+                          double& V, double& log_v, double& log_1mv) {
+  // log P(V < DBL_MIN) <= a * (log(DBL_MIN) + log(b)); cutoff at log(1e-30).
+  // The first test skips the log for ordinary shapes: it implies the second.
+  if ((a >= 0.25 && b <= 1e150) ||
+      a * (LOG_DBL_MIN + std::log(b)) < -69.07755278982137) {
+    V = R::rbeta(a, b);
+    log_v = std::log(V);
+    log_1mv = std::log1p(-V);
+    return false;
+  }
+
+  // log G_a and log G_b; unif_rand() is in (0, 1), so log(U) is finite
+  const double lga = std::log(R::rgamma(a + 1.0, 1.0)) + std::log(unif_rand()) / a;
+  const double lgb = std::log(R::rgamma(b, 1.0));
+
+  // log V = lga - log(G_a + G_b) and log(1 - V) = lgb - log(G_a + G_b), with
+  // the log-sum-exp anchored on the larger term so both stay accurate.
+  if (lga <= lgb) {
+    const double l1p = std::log1p(std::exp(lga - lgb));
+    log_v = (lga - lgb) - l1p;
+    log_1mv = -l1p;
+  } else {
+    const double l1p = std::log1p(std::exp(lgb - lga));
+    log_v = -l1p;
+    log_1mv = (lgb - lga) - l1p;
+  }
+  V = std::exp(log_v);
+  return true;
+}
+
+/**
  * gkw_log_ibeta_cf: log I_x(a, b) by the continued fraction of the incomplete
  * Beta function (modified Lentz), given log(x) and log(1 - x).
  *

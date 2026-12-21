@@ -447,7 +447,8 @@ qbkw <- function(p, alpha = 1, beta = 1, gamma = 1, delta = 0, lower.tail = TRUE
 #' For the BKw distribution, \eqn{\lambda=1}. Therefore, the algorithm simplifies to:
 #' \enumerate{
 #'   \item Generate \eqn{V \sim \mathrm{Beta}(\gamma, \delta+1)} using
-#'         \code{\link[stats]{rbeta}}.
+#'         \code{\link[stats]{rbeta}}, or for very small \eqn{\gamma} in log
+#'         space from Gamma variates, so that \eqn{V} does not underflow.
 #'   \item Compute the BKw variate \eqn{X = \{1 - (1 - V)^{1/\beta}\}^{1/\alpha}}.
 #' }
 #' This procedure is implemented efficiently, handling parameter recycling as needed.

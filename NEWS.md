@@ -11,6 +11,11 @@
 
 ## Bug fixes
 
+* `rbkw()`, `rgkw()`, and `rmc()` no longer return a single repeated value when
+  `gamma` is very small (below about 0.1, or higher for very large `delta`);
+  the Beta draw is made in log space, so variates are exact wherever they are
+  representable, as with very large `alpha` or `lambda`. Output is otherwise
+  unchanged.
 * `pbeta_()`, `pgkw()`, `pbkw()`, and `pmc()` with `log.p = TRUE` keep full
   accuracy for subnormal arguments when both Beta shapes are at least 100, and
   in the deep upper tail for very large `delta`.

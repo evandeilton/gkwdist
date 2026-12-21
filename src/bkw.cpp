@@ -676,24 +676,13 @@ Rcpp::NumericVector rbkw(
       continue;
     }
     
-    // Generate V ~ Beta(gamma, delta+1)
-    double V = R::rbeta(g, d + 1.0);
+    // V ~ Beta(gamma, delta+1) as log(V) and log(1 - V); for small gamma the
+    // draw is made in log space, since V itself underflows.
+    double V, log_V, log_1mV;
+    gkw_rbeta_log(g, d + 1.0, V, log_V, log_1mV);
 
-    // V is the incomplete-beta variate z, and x = [1 - (1-z)^(1/beta)]^(1/alpha).
-    // The former code formed 1.0 - V: for V below 1.1e-16 that rounds to exactly
-    // 1 and the generator returned 0, a value outside the open support that
-    // llbkw() then rejects. With gamma = 0.02 it fabricated a zero for 48.6% of
-    // the sample, while R::rbeta itself never returned one. log1p(-V) keeps the
-    // digits that subtraction threw away.
-    // The draw itself is untouched, so the RNG stream is identical to
-    // before; only the inversion that follows it changes.
-    //
-    // log1p(-V) is itself a subnormal or 0 once V < 2.2e-308, which a small
-    // gamma produces; the inversion then goes through log(V) instead, as in
-    // qbkw() above.
-    const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
-    double log_1mV = std::log1p(-V);
-    double log_V = (log_1mV < -DBL_MIN_NORMAL) ? R_NegInf : std::log(V);
+    // x = [1 - (1-V)^(1/beta)]^(1/alpha) in log space, as in qbkw(): log(V)
+    // carries the inversion once log(1 - V) is subnormal or 0.
     out(i) = std::exp(gkw_log1mexp_pow(log_V, log_1mV, log_1mV / b, 1.0 / b) / a);
   }
 
