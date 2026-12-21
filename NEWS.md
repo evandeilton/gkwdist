@@ -1,4 +1,4 @@
-# gkwdist (development version)
+# gkwdist 1.1.10
 
 ## Bug fixes
 
@@ -63,6 +63,16 @@
   under 100 and the other at least `1e4`, and the log of a CDF tail next to 1
   no longer warns when its complement underflows.
 * The deterministic functions no longer create or advance `.Random.seed`.
+
+## Documentation
+
+* `?gkwdist` and the introductory vignette describe the modality of the family
+  as measured: two interior modes are uncommon, not absent. A sweep of
+  200,000 parameter vectors found two, and
+  `dgkw(x, 0.2435, 0.1312, 31.04, 6.819, 0.1516)` has a mode next to each
+  boundary with a dip below 40% of either between them.
+* The theory vignette states when the likelihood ratio test of BKw against
+  Beta is regular.
 
 # gkwdist 1.1.9
 

@@ -17,14 +17,18 @@
 #' unimodality, asymmetry, J-shapes, inverted J-shapes, U-shapes, bathtub
 #' shapes, and heavy or light tails.
 #'
-#' That flexibility stops short of bimodality. Across roughly 330,000 parameter
-#' vectors spanning \eqn{(10^{-3}, 300)} in each of the five parameters, no
-#' density with two interior modes was found: every shape was monotone,
-#' unimodal, or U-shaped. A second peak arises only as a divergence at
-#' \eqn{x = 0} or \eqn{x = 1} --- see the boundary limits documented in
-#' \code{\link{dgkw}} --- never as a second interior hump. Data with two
-#' separated interior modes calls for a mixture, not a larger member of this
-#' family.
+#' Two interior modes are possible but uncommon. Among 200,000 parameter
+#' vectors spanning \eqn{(10^{-3}, 300)} in each of the five parameters, two
+#' had them, and about 2 percent combined one interior mode with a divergence
+#' at \eqn{x = 0} or \eqn{x = 1} (see the boundary limits documented in
+#' \code{\link{dgkw}}). The two-mode densities found have their modes next to
+#' the boundaries. At \eqn{(\alpha, \beta, \gamma, \delta, \lambda) =
+#' (0.2435, 0.1312, 31.04, 6.819, 0.1516)} the modes lie within
+#' \eqn{10^{-5}} of 0 and 1 and the density falls below 40 percent of either
+#' in between; at \eqn{(0.27722, 0.09276, 81.78, 10.055, 0.06573)} they lie
+#' near 0.0016 and 0.997 and the density dips by about 18 percent. No density
+#' with two well-separated modes away from the boundaries was found; such data
+#' call for a mixture.
 #' }
 #'
 #' \subsection{Mathematical Specification}{

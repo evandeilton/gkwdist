@@ -1,0 +1,182 @@
+gkwdist numerical studies
+gkwdist 1.1.10, numDeriv 2016.8.1.1, R version 4.6.1 (2026-06-24)
+Relative error throughout: |a - b| / max(|b|, 1), b = reference value.
+Self-checks passed: reference log-density vs stats::dbeta, Kumaraswamy closed
+form and plain GKw formula; reference integrates to 1; one-sided Richardson on
+a known derivative; shape classifier on Beta(2,5) (unimodal), Kw(0.5,0.5)
+(U-shaped), Kw(2,1) (increasing), Kw(0.5,2) (decreasing), two Beta mixtures
+(two modes) and a unimodal curve with 1e-13 relative noise (one mode).
+------------------------------------------------------------------------------
+S1. Derivatives, log-likelihoods and densities
+2000 configurations per family, 14000 in total (seed 20260101). Each draws its
+free parameters log-uniformly on (0.3, 5), forces each one independently to its
+degenerate value (alpha = beta = gamma = lambda = 1, delta = 0) with probability 0.25,
+and simulates n ~ U{50..100} observations from that member, of which four are
+replaced by 1e-4, 1e-3, 1 - 1e-3, 1 - 1e-4. Maxima of componentwise relative error:
+  (a) gr*/hs* vs Richardson extrapolation of ll* (numDeriv::grad / numDeriv::hessian,
+      default settings). For delta = 0, a boundary, that component is instead the
+      one-sided Richardson extrapolation (forward differences, h = 4e-3/2^k,
+      k = 0..4) of ll* for the gradient and of gr* for the Hessian row/column;
+      these are reported separately as 'one-sided'.
+  (b) gr*/hs*/ll* vs grgkw/hsgkw/llgkw at the constrained point (sub-block).
+  (c) ll* vs an independent log-space reference written in plain R.
+family delta0   (a)grad (a)grad1s   (a)hess (a)hess1s   (b)grad   (b)hess     (b)ll     (c)ll
+gkw       536  1.34e-07  1.12e-09  1.12e-09  6.58e-11       n/a       n/a       n/a  9.45e-14
+bkw       531  2.63e-08  1.42e-09  6.38e-10  3.60e-11  1.71e-13  2.83e-15  2.47e-13  2.09e-13
+kkw       481  3.27e-08  3.02e-10  8.13e-10  3.89e-11  1.21e-13  4.21e-16  5.79e-14  1.14e-13
+ekw         0  2.19e-08       n/a  2.17e-10       n/a  2.49e-13  0.00e+00  2.84e-14  5.64e-14
+mc        508  5.38e-08  1.18e-09  2.11e-10  3.74e-11  1.71e-13  1.06e-15  1.07e-13  1.13e-13
+kw          0  1.17e-08       n/a  6.36e-11       n/a  2.09e-13  9.73e-15  7.11e-14  5.53e-14
+beta      502  1.85e-08  1.06e-09  2.64e-10  3.27e-11  2.84e-14  0.00e+00  1.42e-13  7.88e-14
+all      2558  1.34e-07  1.42e-09  1.12e-09  6.58e-11  2.49e-13  9.73e-15  2.47e-13  2.09e-13
+delta0 = configurations with delta = 0 (families with a free delta).
+Simulated draws equal to 0 or 1 in double precision, moved inside (0, 1): gkw 0, bkw 0, kkw 0, ekw 1, mc 0, kw 0, beta 0.
+Percentiles over all configurations (per-configuration maxima):
+  a_gr  median 1.62e-10, 99th pct 7.58e-09
+  a_hs  median 1.06e-11, 99th pct 1.76e-10
+  b_gr  median 1.26e-15, 99th pct 4.26e-14
+  b_hs  median 0.00e+00, 99th pct 1.55e-15
+  c_ll  median 6.92e-16, 99th pct 2.51e-14
+Density integral over (0,1): quadrature (integrate, rel.tol 1e-11) in log(x) on
+[1e-8, 0.5] and in log(1 - x) on [0.5, 1 - 1e-8], plus the two tail masses
+from the closed-form CDF via stats::pbeta.
+  gkw   max |integral - 1| = 3.01e-11 (quadrature warnings: 0)
+  bkw   max |integral - 1| = 5.48e-12 (quadrature warnings: 0)
+  kkw   max |integral - 1| = 8.63e-12 (quadrature warnings: 0)
+  ekw   max |integral - 1| = 6.57e-12 (quadrature warnings: 0)
+  mc    max |integral - 1| = 3.11e-15 (quadrature warnings: 0)
+  kw    max |integral - 1| = 2.26e-12 (quadrature warnings: 0)
+  beta  max |integral - 1| = 3.77e-15 (quadrature warnings: 0)
+  all   max |integral - 1| = 3.01e-11
+dbeta_(x, g, d) vs stats::dbeta(x, g, d + 1), 2000 beta configurations x 1003 points
+  (x in 1e-6, 1e-4, 0.001..0.999, 1 - 1e-4, 1 - 1e-6): max relative difference 2.13e-14
+dkw vs a*b*x^(a-1)*(1-x^a)^(b-1) (1-x^a via expm1), same points, 2000 kw configurations: max relative difference 9.02e-15
+------------------------------------------------------------------------------
+S2. Speed at n = 20,000 (seed 20260202; timings are machine-dependent)
+GKw sample at (alpha, beta, gamma, delta, lambda) = (2, 3, 1.5, 0.5, 2). Median
+elapsed time per call: analytical routines over 21 repetitions of 20 calls,
+numDeriv (Richardson, default settings) over 11 calls.
+  grgkw               0.00240 s
+  numDeriv::grad      0.06800 s   ratio 28.3
+  hsgkw               0.00375 s
+  numDeriv::hessian   0.20300 s   ratio 54.1
+  agreement at this point: gradient 1.15e-06, Hessian 3.02e-10
+ML fit, optim(method = "BFGS", maxit = 1000) from all-ones start, n = 20,000,
+Kw(2, 3) and EKw(2, 3, 2) samples; median of 5 timed runs; without gr* optim
+uses its own finite differences.
+  family gradient       time (s)     fn     gr  conv      final nll
+  kw     analytical       0.0230     42      9     0   -4141.066454
+  kw     finite diff.     0.0340     43      9     0   -4141.066454
+  ekw    analytical       0.1190     92     22     0   -7685.623193
+  ekw    finite diff.     0.2280     93     22     0   -7685.623193
+  kw     time ratio finite diff. / analytical = 1.48
+  ekw    time ratio finite diff. / analytical = 1.92
+  platform: x86_64-pc-linux-gnu; R version 4.6.1 (2026-06-24)
+------------------------------------------------------------------------------
+S3. Recovery study (seed 20260303)
+7 families x 2 true vectors x 100 replicates = 1400 fits, n = 1000 each.
+Start: gkwgetstartvalues(x, family) (defaults). Fit: optim(method = "BFGS",
+gr = gr*, maxit = 1000). A failure is an error or a non-finite result.
+'nll<=true': fits whose final negative log-likelihood is <= the one at the
+data-generating parameter. 'worst gap': largest nll(fit) - nll(truth) (> 0 means
+the fit stopped short of the truth's likelihood). Relative error |est - true| / true:
+median and 90th percentile per parameter, in the family's parameter order.
+fam   truth                          fail conv0  other  nll<=true  worst gap  rel. error median / p90
+gkw   (2.0, 3.0, 1.5, 0.5, 2.0)         0  100      0    100/100   -1.1e-01  alp 0.369/0.732  bet 0.487/0.704  gam 0.598/4.408  del 1.000/6.532  lam 0.436/1.075
+gkw   (0.8, 1.2, 2.0, 1.0, 0.9)         0  100      0    100/100   -2.0e-01  alp 0.441/6.759  bet 0.615/1.083  gam 0.610/2.669  del 0.580/1.000  lam 0.832/2.994
+bkw   (2.0, 3.0, 1.5, 0.5)              0  100      0    100/100   -9.5e-02  alp 0.218/0.695  bet 0.447/0.725  gam 0.240/2.507  del 1.000/6.539
+bkw   (0.8, 1.2, 2.0, 1.0)              0  100      0    100/100   -1.5e-01  alp 0.546/0.921  bet 0.501/1.058  gam 0.544/3.005  del 0.987/2.949
+kkw   (2.0, 3.0, 0.5, 2.0)              0  100      0    100/100   -5.5e-03  alp 0.218/0.566  bet 0.309/0.665  del 0.999/2.275  lam 0.239/1.213
+kkw   (0.8, 1.2, 1.0, 0.9)              0  100      0    100/100   -8.8e-02  alp 0.583/16.666  bet 0.451/1.587  del 0.645/1.234  lam 0.849/2.006
+ekw   (2.0, 3.0, 2.0)                   0  100      0    100/100   -2.4e-02  alp 0.158/0.369  bet 0.064/0.155  lam 0.203/0.633
+ekw   (0.8, 1.2, 0.9)                   0  100      0    100/100   -4.6e-02  alp 0.817/3.598  bet 0.054/0.182  lam 0.831/20.168
+mc    (1.5, 0.5, 2.0)                   0  100      0    100/100   -1.9e-02  gam 0.673/2.906  del 0.115/0.314  lam 0.685/1.951
+mc    (2.0, 1.0, 0.9)                   0  100      0    100/100   -8.1e-03  gam 0.887/5.107  del 0.068/0.204  lam 0.762/1.464
+kw    (2.0, 3.0)                        0  100      0    100/100   -1.0e-02  alp 0.025/0.054  bet 0.038/0.080
+kw    (0.8, 1.2)                        0  100      0    100/100   -6.8e-04  alp 0.032/0.070  bet 0.029/0.067
+beta  (2.0, 3.0)                        0  100      0    100/100   -5.0e-03  gam 0.029/0.066  del 0.037/0.104
+beta  (0.8, 1.2)                        0  100      0    100/100   -5.7e-03  gam 0.026/0.054  del 0.059/0.129
+Total: 1400 fits, 0 failures, 1400 with nll(fit) <= nll(truth).
+------------------------------------------------------------------------------
+S4. Modality sweep of the GKw density (seed 20260404)
+200000 parameter vectors: a full factorial of 10 log-spaced levels per parameter
+on [1e-3, 300] (100000 vectors) plus 100000 vectors drawn log-uniformly on
+(1e-3, 300) in each of the five parameters.
+Shape is read from the log-density, evaluated with the reference above on a
+grid of 1000 points in t = log(-log x): 700 uniform on [-50, 25] and 300 geometric
+in |t| on [-2e5, -50]. This spans x from exp(-exp(25)) to 1 - exp(-2e5), beyond
+which every member is monotone (its log-density is linear in log x or log(1 - x)).
+Interior extrema are counted with hysteresis: a maximum needs a rise and a fall
+each larger than 1e-10 times the log-density's rounding scale (sum of absolute
+terms) + 1e-13. A highest point dropping by more than 2 log-units to both
+neighbors is re-evaluated on 4001 points between them; still that sharp, the vector
+is 'unresolved'. Candidates with >= 2 interior maxima are re-examined on a grid
+100 times finer (100000 points) and kept only if the count persists.
+  monotone increasing                                              32247
+  monotone decreasing                                              66574
+  unimodal (one interior mode)                                     47517
+  U-shaped (one interior minimum)                                  49478
+  other: rise, interior mode, interior minimum, rise to x = 1       1870
+  other: fall, interior minimum, interior mode, fall to x = 1       2311
+  other: more than two interior extrema, at most one maximum           1
+  constant                                                             0
+  unresolved                                                           0
+  two or more interior modes                                           2
+  total                                                           200000
+Peaks refined: 5535; vectors with non-finite evaluations: 0.
+Candidates with >= 2 interior maxima on the grid: 2.
+  alpha, beta, gamma, delta, lambda; interior maxima on the fine grid by the
+  reference and by dgkw(log = TRUE) on the representable range of x; then each
+  interior extremum on the fine grid: location, log-density, CDF there
+  (closed form via stats::pbeta):
+  0.0120119, 0.0749716, 241.471, 119.807, 0.360431; reference 2, dgkw 2
+    max at x = 3.24e-143, log f = -25.1218, F = 3.99e-154
+    min at x = 2.51e-52, log f = -27.2935, F = 3.52e-64
+    max at 1 - x = 0.293, log f = 0.8003, F = 6.40e-01
+  0.0829368, 0.040556, 30.6003, 26.6304, 0.412407; reference 2, dgkw 2
+    max at x = 1.25e-18, log f = -6.6323, F = 1.65e-21
+    min at x = 2.99e-10, log f = -6.7229, F = 3.60e-13
+    max at 1 - x = 8.62e-10, log f = 5.6327, F = 1.00e+00
+Vectors with two or more interior modes after re-examination: 2.
+Resolution check: 2000 random vectors reclassified on a grid 10 times finer
+(10000 points): same class for 2000 of 2000.
+Vectors with more than two interior extrema but at most one maximum, with their
+extrema on the fine grid (location, log-density):
+  41.6633, 0.149565, 0.0203627, 4.87745, 1.13122; starts falling; dgkw(log = TRUE) on the representable range: min, max, min
+    min at 1 - x = 0.0981, log f = -0.0335
+    max at 1 - x = 0.0801, log f = -0.0334
+    min at 1 - x = 0.00049, log f = -0.2685
+Shapes with one interior mode and one interior minimum (a boundary divergence
+plus an interior mode):
+  other: rise, interior mode, interior minimum, rise to x = 1: 1870
+    log-density drop from the mode to the dip: min 1.52e-05, median 6.90e+00, max 1.72e+03
+    both extrema at representable x (see below): 1565
+    e.g. (300, 0.01649, 4.481, 0.01649, 0.001): mode at 1 - x = 0.0318, dip at 1 - x = 0.0257
+    e.g. (300, 0.06694, 4.481, 0.01649, 0.001): mode at 1 - x = 0.0392, dip at 1 - x = 0.0231
+    e.g. (300, 0.2718, 4.481, 0.01649, 0.001): mode at 1 - x = 0.0436, dip at 1 - x = 0.0187
+  other: fall, interior minimum, interior mode, fall to x = 1: 2311
+    log-density drop from the mode to the dip: min 3.82e-04, median 2.18e+01, max 3.36e+03
+    both extrema at representable x (see below): 1306
+    e.g. (0.00406, 0.2718, 300, 4.481, 0.06694): mode at 1 - x = 0.0661, dip at x = 0.484
+    e.g. (0.01649, 0.2718, 300, 4.481, 0.06694): mode at 1 - x = 0.0122, dip at x = 0.0386
+    e.g. (0.001, 0.06694, 300, 18.2, 0.06694): mode at 1 - x = 4.87e-06, dip at x = 0.328
+  Representable: both extrema, with a margin of 1 in t = log(-log x) on each
+  side, inside 1e-300 < x < 1 - 2^-52. dgkw(log = TRUE) on 4001 points over that
+  span confirms one interior mode and one interior minimum for 500 of 500
+  representable vectors checked (fixed-seed subsample).
+Two fixed vectors with two interior modes, chosen for illustration and not part
+of the counts above: interior extrema on the fine grid, with the density f from
+dgkw, the largest difference in log f among the reference, dgkw and the plain
+formula, and the CDF F; then the density ratio of the dip (the minimum between
+the modes) to the lower mode, and the probability below the dip.
+  (0.2435, 0.1312, 31.04, 6.819, 0.1516)
+    max at x = 1.39994e-08, f = 2.231537, max difference 2.04e-14, F = 3.10236e-08
+    min at x = 0.195246, f = 0.832860, max difference 1.78e-15, F = 0.172183
+    max at 1 - x = 7.39419e-06, f = 2.207374, max difference 1.07e-14, F = 0.999984
+    dip / lower mode = 0.3773, probability below the dip = 0.1722
+  (0.27722, 0.09276, 81.78, 10.055, 0.06573)
+    max at x = 0.0015891, f = 1.147385, max difference 8.88e-15, F = 0.00178834
+    min at x = 0.354481, f = 0.946390, max difference 7.11e-15, F = 0.348306
+    max at 1 - x = 0.00287859, f = 1.203659, max difference 1.07e-14, F = 0.996563
+    dip / lower mode = 0.8248, probability below the dip = 0.3483
+------------------------------------------------------------------------------

@@ -161,19 +161,20 @@ $\delta=0$ and samples with observations near zero. Those points matter: a mixed
 derivative
 such as $\partial^{2}\ell/\partial\alpha\,\partial\gamma$ loses its $(\gamma-1)$
 factor under differentiation and so does not vanish at $\gamma=1$, precisely
-where a guarded implementation is most likely to be wrong. Across 720
-configurations per family the maximum componentwise relative error is
-$4\times10^{-8}$ against Richardson extrapolation and $10^{-13}$ against the GKw
-reference; log-likelihoods match an independent log-space reference to
-$2\times10^{-12}$. Densities are additionally checked to integrate to one and to
+where a guarded implementation is most likely to be wrong. Across 2,000
+configurations per family the maximum componentwise error, relative to
+$\max(|\text{reference}|, 1)$, of the gradients is $1.3\times10^{-7}$ against Richardson extrapolation and
+$2.5\times10^{-13}$ against the GKw reference, and that of the Hessians
+$1.1\times10^{-9}$ and $10^{-14}$; log-likelihoods match an independent
+log-space reference to $2.1\times10^{-13}$. Densities are additionally checked to integrate to one and to
 reproduce base R for the Beta and closed-form Kumaraswamy cases.
 
-At $n = 2\times10^{4}$ the analytical score is about 9 times faster than
-Richardson extrapolation and the analytical Hessian about 38 times faster, and
-supplying the analytical gradient roughly halves the time to convergence in full
-maximum likelihood fits. In a recovery study of 1,400 fits the optimizer reached
+At $n = 2\times10^{4}$ the analytical score is about 28 times faster than
+Richardson extrapolation and the analytical Hessian about 54 times faster, and
+supplying the analytical gradient shortens Kw and EKw maximum likelihood fits
+by a factor of 1.5 to 2. In a recovery study of 1,400 fits the optimizer reached
 a log-likelihood at least as high as the one at the data-generating parameter in
-essentially every replicate, while individual estimates of the four- and
+every replicate, while individual estimates of the four- and
 five-parameter members were often far from their true values. This illustrates
 the weak identifiability of the larger models directly, and it is why the package
 is built to make the parsimonious members easy to fit and compare.
@@ -195,8 +196,8 @@ manuscript, and with the numerical audit that compared each analytical derivativ
 component against independent references. The distribution theory, the derivations
 of the score and Hessian, the C++ implementation and all design decisions are the
 author's own. Every AI-assisted output was reviewed and validated by the author,
-and all numerical claims reported here are reproducible from the scripts and test
-suite in the repository.
+and the accuracy, speed and recovery figures reported here are reproduced by the script
+`inst/paper/reproduce.R` in the repository.
 
 # Acknowledgements
 

@@ -21,6 +21,11 @@ seven distribution families:
   the GKw, KKw, BKw, and EKw families keep full accuracy when
   `alpha * -log(x)` is very large, and `rgkw()`, `rbkw()`, and `rmc()` stay
   exact for very small `gamma`.
+* CDFs, quantiles, samplers, gradients, and densities of the Beta-kernel
+  families (GKw, BKw, Mc, Beta) stay accurate when `gamma` or `delta` is very
+  large, and `mean()`/`variance()` of the `dist_*()` objects stay accurate for
+  concentrated distributions.
+* The deterministic functions no longer create or advance `.Random.seed`.
 * Unused `graphics`/`sourceCpp` imports and unused OpenMP flags in `Makevars`
   are removed, `.onUnload()` is added, and EKw citations/DOIs are corrected.
 
@@ -40,4 +45,4 @@ seven distribution families:
 ## Reverse dependencies
 
 One reverse dependency, gkwreg (same maintainer). gkwreg 2.1.18, the CRAN
-version, passes `R CMD check` with gkwdist 1.1.9 (Status OK).
+version, passes `R CMD check` with gkwdist 1.1.10 (Status OK).

@@ -317,9 +317,9 @@
         <figure>{{spike0}}<figcaption><b>Spike at 0 + mode</b><code>dgkw(x, .2, .4, .6, 5, 6)</code></figcaption></figure>
         <figure>{{spike1}}<figcaption><b>Mode + spike at 1</b><code>dgkw(x, 6, .2, 1.2, 2, .2)</code></figcaption></figure>
       </div>
-      <p class="mut" style="margin-top:1mm"><b>What it will not do.</b> At most <b>one interior
-        mode</b> — a second peak is always a divergence at 0 or 1, as in the bottom row. Two interior
-        humps need a mixture, not a bigger GKw.</p>
+      <p class="mut" style="margin-top:1mm"><b>What it rarely does.</b> <b>Two interior modes</b> —
+        a second peak is usually a divergence at 0 or 1, as in the bottom row, and two-mode
+        members keep their modes next to 0 and 1. Two modes away from the edges need a mixture.</p>
     </section>
 
     <section class="box">
@@ -462,11 +462,11 @@ ci  &lt;- est + outer(se, c(-1.96, 1.96))</pre>
         <code>n = 20 000</code>, GKw, against <code>numDeriv</code>:</p>
       <table class="mono">
         <tr><th></th><th class="n">gr*()</th><th class="n">numDeriv</th><th class="n"></th></tr>
-        <tr><td>score</td><td class="n">2.8 ms</td><td class="n">61 ms</td><td class="n"><b>≈22×</b></td></tr>
-        <tr><td>Hessian</td><td class="n">4.0 ms</td><td class="n">177 ms</td><td class="n"><b>≈44×</b></td></tr>
+        <tr><td>score</td><td class="n">2.4 ms</td><td class="n">68 ms</td><td class="n"><b>≈28×</b></td></tr>
+        <tr><td>Hessian</td><td class="n">3.8 ms</td><td class="n">203 ms</td><td class="n"><b>≈54×</b></td></tr>
       </table>
-      <p class="mut" style="margin-top:.6mm">Agreement with <code>numDeriv</code> to ~9e−6 absolute —
-        the difference is the finite-difference truncation error, not the analytical form.</p>
+      <p class="mut" style="margin-top:.6mm">Agreement with <code>numDeriv</code> to ~1e−6 relative —
+        the difference is the finite-difference error, not the analytical form.</p>
     </section>
 
     <section>
