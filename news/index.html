@@ -60,6 +60,8 @@
 <code><a href="../reference/hsgkw.html">hsgkw()</a></code> and <code><a href="../reference/hskkw.html">hskkw()</a></code> are accurate when <code>x^alpha</code> underflows and <code>beta</code> or <code>lambda</code> is small.</li>
 <li>
 <code>d*()</code>, <code>p*()</code>, and <code>q*()</code> take <code>dim</code>, <code>names</code>, and <code>ts</code> attributes from the first argument as long as the result, as base R does. <code>dkw(0.5, c(a = 1), 2)</code> no longer returns a named value.</li>
+<li>
+<code><a href="../reference/dgkw.html">dgkw()</a></code>, <code><a href="../reference/dkkw.html">dkkw()</a></code>, <code><a href="../reference/dbkw.html">dbkw()</a></code>, <code><a href="../reference/dekw.html">dekw()</a></code>, and their <code>ll*()</code>, <code>gr*()</code>, <code>hs*()</code> and <code>fi*()</code> functions keep full accuracy when <code>alpha * -log(x)</code> is very large. The log-density lost about <code>1e-16 * alpha * -log(x)</code> in absolute terms, which reached 0.1 to 0.5 for values near <code>1e15</code> where the density is ordinary.</li>
 </ul></div>
 </div>
     <div class="section level2">

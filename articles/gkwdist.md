@@ -736,7 +736,7 @@ sessionInfo()
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] digest_0.6.39     desc_1.4.3        R6_2.6.1          fastmap_1.2.0    
-#>  [5] xfun_0.63         magrittr_2.0.5    cachem_1.1.0      knitr_1.52       
+#>  [5] xfun_0.64         magrittr_2.0.5    cachem_1.1.0      knitr_1.52       
 #>  [9] htmltools_0.5.9   rmarkdown_2.32    lifecycle_1.0.5   cli_3.6.6        
 #> [13] sass_0.5.0        pkgdown_2.2.1     textshaping_1.1.0 jquerylib_0.1.4  
 #> [17] systemfonts_1.3.6 compiler_4.6.2    tools_4.6.2       ragg_1.6.0       
