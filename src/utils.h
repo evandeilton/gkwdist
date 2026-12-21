@@ -1524,4 +1524,276 @@ inline bool check_beta_pars(double gamma, double delta, bool strict = false) {
   return true;
 }
 
+
+/*
+ * ===========================================================================
+ * LARGE u = -alpha*log(x): CANCELLATION-FREE LOG-DENSITY AND DERIVATIVES
+ * ===========================================================================
+ * With phi(u) = -log(1 - exp(-u)), A = phi(u), B = beta*A, V = phi(B) =
+ * -log(w), W = lambda*V and Z = phi(W), the log-density holds
+ * log(beta) - u + V, which is O(1) but is a sum of terms of size u. It equals
+ * h(log B) - c(u), with c(u) = log(A) + u and h(t) = t - log(1 - exp(-e^t)).
+ * The scores and Hessian in log(alpha), log(beta), log(lambda) follow the
+ * recursion lambda -> beta -> alpha over the stages u and B.
+ */
+
+// e^z / 2 for z < -37, the first term of the series of c and h below; 0 once
+// it underflows (skipping the slow subnormal range of exp())
+inline double gkw_half_exp(double z) { return z > -700.0 ? 0.5 * std::exp(z) : 0.0; }
+
+// log(beta) - u + V for u > 1, from log(v) = -A and log(w) = -V of the chain;
+// c(u) and h(log B) are O(1) and switch to their series below e^-37
+inline double gkw_ratio_term(double u, double log_beta, double log_v,
+                             double log_w) {
+  const double c = u > 37.0 ? gkw_half_exp(-u) : std::log(-log_v) + u;
+  const double t = log_beta - u + c;           // log(B)
+  const double h = t < -37.0 ? gkw_half_exp(t) : t - log_w;
+  return h - c;
+}
+
+// Arguments outside this range are handled through their logarithm
+inline bool gkw_in_range(double u) { return u > 1e-290 && u < 650.0; }
+
+/*
+ * Derivative factors of one application of phi at u, on the log scale
+ * (u d/du):  q = u / (e^u - 1),  s = u + q - 1,  rho = q / phi(u),
+ * e = rho - s,  d = (1 + s)(1 - q),  m = d - rho*e.
+ * The differences e and m cancel for large u and use their expansions.
+ */
+struct GkwPhi {
+  double value, log_value;     // phi(u); its logarithm where computed
+  double q, s, rho, e, d, m;
+
+  // u and log(u); the logarithm is used when u is out of range
+  GkwPhi(double u, double log_u) : log_value(NA_REAL) {
+    if (gkw_in_range(u)) {
+      double small = std::exp(-u), complement;  // e^-u, 1 - e^-u
+      if (u > M_LN2) {
+        complement = 1.0 - small;
+        value = -std::log1p(-small);
+      } else {
+        complement = -std::expm1(-u);
+        small = 1.0 - complement;
+        value = -std::log(complement);
+      }
+      finish(u, small, complement);
+    } else if (log_u < 0.0) {                   // u -> 0: phi = -log(u)
+      value = -log_u + 0.5 * u;
+      q = 1.0 - 0.5 * u;
+      s = d = 0.5 * u;
+      rho = e = q / value;
+      m = d - rho * e;
+    } else {                                    // u -> Inf: phi = e^-u
+      value = std::exp(-u);
+      q = u < 1e300 ? u * value : 0.0;
+      s = u - 1.0 + q;
+      rho = d = u;
+      e = 1.0;
+      m = 0.0;
+      log_value = -u;
+    }
+  }
+
+  // In-range u with e^-u, 1 - e^-u and phi(u) already known
+  GkwPhi(double u, double small, double complement, double phi)
+    : value(phi), log_value(NA_REAL) {
+    finish(u, small, complement);
+  }
+
+private:
+  void finish(double u, double small, double complement) {
+    q = u * small / complement;
+    double one_q;                               // 1 - q
+    if (u < 0.3) {
+      // Series of s = u/2 + u^2/12 - ..., where u + q - 1 cancels
+      const double z = u * u;
+      s = u * (0.5 + u * (1.0 / 12.0 - z * (1.0 / 720.0 - z * (1.0 / 30240.0 -
+        z * (1.0 / 1209600.0 - z / 47900160.0)))));
+      one_q = u - s;
+    } else {
+      one_q = 1.0 - q;
+      s = u - one_q;
+    }
+    rho = q / value;
+    d = (1.0 + s) * one_q;
+    if (u > 36.0) {
+      // rho and s are both close to u here
+      e = one_q + 0.5 * u * small;
+      m = 0.5 * u * small * (1.0 - u);
+      log_value = -u + 0.5 * small;
+    } else {
+      e = rho - s;
+      m = d - rho * e;
+    }
+  }
+};
+
+/*
+ * Factors of the stages u = -alpha*log(x) and B = beta*phi(u):
+ *   g_alpha = e(u) - rho(u) g_beta,  g_beta = rho(B) L - s(B),
+ * with c_a = d log V / d log(alpha) = rho(u) rho(B). In the far case
+ * (B < e^-800) only V = u - log(beta) is resolved: rho_x then holds the
+ * product rho(u) rho(B) = u / V, and g_alpha = 1 - rho_x L.
+ */
+struct GkwStages {
+  bool far, linear;             // far case; e^-B, w, B known (lambda = 1 use)
+  double rho_x, e_x, m_x;       // stage u
+  double rho_B, s_B, e_B, d_B;  // stage B
+  double c_a;                   // d log V / d log(alpha)
+  double q_B = 1.0;             // q(B); 1 in the far case
+  double r = 0.0, w = 0.0, B = 0.0;  // e^-B = v^beta, w = 1 - e^-B, B
+
+  // Any u > 1, from log(u) (read only when u >= 650) and log(beta)
+  GkwStages(double u, double log_u, double log_beta)
+    : far(false), linear(false), m_x(0.0), s_B(0.0), d_B(0.0) {
+    if (u > 1e4 && log_beta < u - 800.0) {
+      // B < e^-800: V = -log(B) = u - log(beta), also when u overflows
+      far = true;
+      rho_x = 1.0 / (1.0 - log_beta / u);       // rho(u) rho(B) = u / V
+      rho_B = e_B = 1.0 / (u - log_beta);
+      e_x = 1.0;
+      c_a = rho_x;
+      return;
+    }
+    GkwPhi first(u, log_u);
+    const double A = first.value;
+    double B_ = std::exp(log_beta) * A, log_B = 0.0;
+    if (!gkw_in_range(A) || !gkw_in_range(B_)) {
+      log_B = log_beta + (ISNAN(first.log_value) ? std::log(A) : first.log_value);
+      B_ = std::exp(log_B);
+    }
+    GkwPhi second(B_, log_B);
+    set(first, second);
+  }
+
+  // 1 < u < 700 and B = -log_v_beta in (1e-300, 700): the stages reuse
+  // log(v), log(v^beta) and log(w) of the chain (see gkw_chain_usable())
+  GkwStages(double u, double log_v, double log_v_beta, double log_w)
+    : far(false), linear(true) {
+    const double p = std::exp(-u);
+    B = -log_v_beta;
+    if (B > M_LN2) {
+      r = std::exp(log_v_beta);
+      w = 1.0 - r;
+    } else {
+      w = -std::expm1(log_v_beta);
+      r = 1.0 - w;
+    }
+    set(GkwPhi(u, p, 1.0 - p, -log_v), GkwPhi(B, r, w, -log_w));
+  }
+
+private:
+  void set(const GkwPhi& first, const GkwPhi& second) {
+    rho_x = first.rho;
+    e_x = first.e;
+    m_x = first.m;
+    rho_B = second.rho;
+    s_B = second.s;
+    e_B = second.e;
+    d_B = second.d;
+    c_a = rho_x * rho_B;
+    q_B = second.q;
+  }
+};
+
+// The chain-based GkwStages applies: every linear quantity is a normal double
+inline bool gkw_chain_usable(double u, double log_v_beta) {
+  return u < 700.0 && log_v_beta < -1e-300 && log_v_beta > -700.0;
+}
+
+/*
+ * Score and Hessian of one log-density for u = -alpha*log(x) > 1, in
+ * (alpha, beta, lambda) on the log scale, with
+ *   L = gamma W - delta q(W),  k = -gamma W - delta q(W) s(W),  kL = k + L,
+ *   g_lambda = 1 - L,  c = (c_a, c_b, 1) = d log W / d log(alpha, beta, lambda).
+ * The diagonals are returned as h_ii - g_i (theta_i^2 times the natural-scale
+ * second derivative) in forms where terms of size W do not cancel.
+ * Cross terms: d2 / dlog(gamma) dlog(theta) = -gamma W c,
+ *              d2 / dlog(delta) dlog(theta) = delta q(W) c.
+ */
+struct GkwLargeU {
+  double g_a, g_b, g_l;                       // theta * d log f / d theta
+  double h_ab = 0.0, h_al = 0.0, h_bl = 0.0;  // off-diagonals, log scale
+  double n_aa = 0.0, n_bb = 0.0, n_ll = 0.0;  // h_ii - g_i
+  double c_a, c_b;                            // d log W / d log(alpha, beta)
+  double W, q_W = 0.0;                        // W and q(W)
+
+  // log(alpha) and log(x) give log(u) only when u >= 650; q(W) is formed when
+  // delta != 0 or for the Hessian (delta cross terms)
+  GkwLargeU(double u, double log_alpha, double log_x, double beta,
+            double log_beta, double lambda, double log_lambda, double log_v,
+            double log_v_beta, double log_w, double gamma, double delta,
+            bool hessian) {
+    const GkwStages st = gkw_chain_usable(u, log_v_beta)
+      ? GkwStages(u, log_v, log_v_beta, log_w)
+      : GkwStages(u, gkw_in_range(u) ? 0.0 : log_alpha + std::log(-log_x),
+                  log_beta);
+
+    // W = lambda V with V = -log(w), through log(V) when w rounds to 1
+    const double DBL_MIN_NORMAL = std::numeric_limits<double>::min();
+    const bool direct = log_w < -DBL_MIN_NORMAL;
+    W = direct ? -lambda * log_w :
+      std::exp(log_lambda + gkw_log_neg_log1mexp(log_v_beta, log_w));
+
+    double dq = 0.0, dqs = 0.0;
+    if (delta != 0.0 || hessian) {
+      double s_W;
+      if (lambda == 1.0 && st.linear) {
+        const GkwPhi outer(W, st.w, st.r, st.B);  // e^-V = w, phi(V) = B
+        q_W = outer.q;
+        s_W = outer.s;
+      } else {
+        const GkwPhi outer(W, gkw_in_range(W) ? 0.0 : log_lambda +
+                           gkw_log_neg_log1mexp(log_v_beta, log_w));
+        q_W = outer.q;
+        s_W = outer.s;
+      }
+      dq = delta * q_W;
+      dqs = dq == 0.0 ? 0.0 : dq * s_W;
+    }
+    const double gW = gamma * W;
+    const double L = gW - dq;
+
+    c_a = st.c_a;
+    c_b = -st.rho_B;
+    g_l = 1.0 - L;
+    g_b = st.rho_B * L - st.s_B;
+    g_a = st.far ? 1.0 - c_a * L : st.e_x - st.rho_x * g_b;
+    if (!hessian) return;
+
+    const double k_l = -gW - dqs;
+    const double kL = -dq - dqs;                // k_l + L, free of W
+    // k_l rho_B^2 + rho_B e_B L - d_B with s_B = rho_B - e_B: nonpositive
+    // terms, accurate also when exponentially small
+    const double h_bb = -gW * st.rho_B * st.s_B -
+      st.rho_B * (st.rho_B * dqs + st.e_B * dq) - st.d_B;
+    h_al = k_l * c_a;
+    h_bl = k_l * c_b;
+    // h_bb - g_b without its B-sized terms: s - d = q(1 + s) - 1, which keeps
+    // its accuracy for large B; s - d itself is the better form for small B
+    const double s_m_d = st.q_B > 0.5 ? st.s_B - st.d_B :
+      st.q_B * (1.0 + st.s_B) - 1.0;
+    n_bb = -gW * st.rho_B * (1.0 + st.s_B) - st.rho_B * (st.rho_B * dqs) +
+      st.rho_B * dq * (1.0 - st.e_B) + s_m_d;
+    n_ll = kL - 1.0;
+    if (st.far) {
+      h_ab = -c_a * st.rho_B * kL;
+      n_aa = c_a * c_a * kL - 1.0;
+      return;
+    }
+    h_ab = -st.rho_x * h_bb;
+    // The factor of L in h_aa - g_a is 1 - e_x - rho_x s_B, zero at beta = 1;
+    // it equals u Phi(e^-u, beta) / (1 - e^-u), which has no cancellation
+    const double C = u / -std::expm1(-u) *
+      gkw_phi_1m_cu_over_1m1muc(-u, beta, log_w);
+    // c_a (L C + c_a kL) with C + c_a = 1 - e_x + rho_x e_B, so that the
+    // B-sized parts of delta q(W) (C + c_a) do not cancel
+    n_aa = -(st.m_x + st.e_x) - st.rho_x * st.s_B * (1.0 - st.e_x) -
+      st.rho_x * st.rho_x * st.d_B +
+      c_a * ((gW == 0.0 ? 0.0 : gW * C) -
+             dq * (1.0 - st.e_x + st.rho_x * st.e_B) -
+             (dqs == 0.0 ? 0.0 : c_a * dqs));
+  }
+};
+
 #endif // GKWDIST_UTILS_H
