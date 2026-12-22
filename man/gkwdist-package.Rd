@@ -11,7 +11,7 @@ implementation of the five-parameter Generalized Kumaraswamy (GKw)
 distribution and its seven nested sub-families for modeling bounded
 continuous data on the unit interval \eqn{(0,1)}. All distribution and
 likelihood functions are implemented in \strong{C++} via
-\pkg{RcppArmadillo} for maximum computational efficiency.
+\pkg{RcppArmadillo}.
 }
 \details{
 \subsection{Overview}{
@@ -178,28 +178,26 @@ Compared to the classical Beta distribution, the GKw family offers:
 reverse J)
 \item Better accommodation of asymmetry and tail behavior
 \item Closed-form CDF and quantile for some sub-models (Kw, EKw, KKw)
-\item Computational efficiency via C++ implementation
+\item Analytical score and Hessian for every member
 \item Easy parameter interpretation through nested structure
-\item Superior performance for extreme parameter values
 }
 }
 
 \section{Performance}{
 
-All functions are implemented in C++ using \pkg{RcppArmadillo}, providing:
-\itemize{
-\item 10-100× speedup over pure R implementations
-\item Linear scaling with sample size
-\item Optimized memory allocation
-\item Numerical stability for extreme parameter values
-\item Efficient vectorized operations
-}
+All functions are implemented in C++ using \pkg{RcppArmadillo} and run in
+time linear in the sample size. Evaluating a density or a log-likelihood
+costs about the same as vectorized R code; the gain is in the analytical
+derivatives, which replace numerical differentiation.
 
-Typical benchmarks on modern hardware:
+Indicative timings on one machine, which vary with hardware:
 \itemize{
-\item Density evaluation: \eqn{>10^7} evaluations per second
-\item Log-likelihood: \eqn{n = 10^6} observations in \eqn{<100}ms
-\item Gradient computation: \eqn{<5}× slower than log-likelihood
+\item Log-likelihood at \eqn{n = 10^6}: under 100 ms for every family
+\item Gradient and Hessian of the GKw log-likelihood: about 1.4 and 2.2
+times the cost of the log-likelihood itself
+\item Against Richardson extrapolation (\pkg{numDeriv}) at
+\eqn{n = 20000}: the GKw gradient is about 28 times faster and the
+Hessian about 54 times faster
 }
 }
 
