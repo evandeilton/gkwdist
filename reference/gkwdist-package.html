@@ -4,12 +4,12 @@ implementation of the five-parameter Generalized Kumaraswamy (GKw)
 distribution and its seven nested sub-families for modeling bounded
 continuous data on the unit interval \((0,1)\). All distribution and
 likelihood functions are implemented in C++ via
-RcppArmadillo for maximum computational efficiency."><meta property="og:description" content="The gkwdist package provides a comprehensive, high-performance
+RcppArmadillo."><meta property="og:description" content="The gkwdist package provides a comprehensive, high-performance
 implementation of the five-parameter Generalized Kumaraswamy (GKw)
 distribution and its seven nested sub-families for modeling bounded
 continuous data on the unit interval \((0,1)\). All distribution and
 likelihood functions are implemented in C++ via
-RcppArmadillo for maximum computational efficiency."></head><body>
+RcppArmadillo."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -60,7 +60,7 @@ implementation of the five-parameter Generalized Kumaraswamy (GKw)
 distribution and its seven nested sub-families for modeling bounded
 continuous data on the unit interval \((0,1)\). All distribution and
 likelihood functions are implemented in <strong>C++</strong> via
-<span class="pkg">RcppArmadillo</span> for maximum computational efficiency.</p>
+<span class="pkg">RcppArmadillo</span>.</p>
     </div>
 
 
@@ -231,22 +231,23 @@ optimization using method of moments or quantile matching</p></li>
 reverse J)</p></li>
 <li><p>Better accommodation of asymmetry and tail behavior</p></li>
 <li><p>Closed-form CDF and quantile for some sub-models (Kw, EKw, KKw)</p></li>
-<li><p>Computational efficiency via C++ implementation</p></li>
+<li><p>Analytical score and Hessian for every member</p></li>
 <li><p>Easy parameter interpretation through nested structure</p></li>
-<li><p>Superior performance for extreme parameter values</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="performance">Performance<a class="anchor" aria-label="anchor" href="#performance"></a></h2>
 
 
-<p>All functions are implemented in C++ using <span class="pkg">RcppArmadillo</span>, providing:</p><ul><li><p>10-100× speedup over pure R implementations</p></li>
-<li><p>Linear scaling with sample size</p></li>
-<li><p>Optimized memory allocation</p></li>
-<li><p>Numerical stability for extreme parameter values</p></li>
-<li><p>Efficient vectorized operations</p></li>
-</ul><p>Typical benchmarks on modern hardware:</p><ul><li><p>Density evaluation: \(&gt;10^7\) evaluations per second</p></li>
-<li><p>Log-likelihood: \(n = 10^6\) observations in \(&lt;100\)ms</p></li>
-<li><p>Gradient computation: \(&lt;5\)× slower than log-likelihood</p></li>
+<p>All functions are implemented in C++ using <span class="pkg">RcppArmadillo</span> and run in
+time linear in the sample size. Evaluating a density or a log-likelihood
+costs about the same as vectorized R code; the gain is in the analytical
+derivatives, which replace numerical differentiation.</p>
+<p>Indicative timings on one machine, which vary with hardware:</p><ul><li><p>Log-likelihood at \(n = 10^6\): under 100 ms for every family</p></li>
+<li><p>Gradient and Hessian of the GKw log-likelihood: about 1.4 and 2.2
+times the cost of the log-likelihood itself</p></li>
+<li><p>Against Richardson extrapolation (<span class="pkg">numDeriv</span>) at
+\(n = 20000\): the GKw gradient is about 28 times faster and the
+Hessian about 54 times faster</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="model-selection-workflow">Model Selection Workflow<a class="anchor" aria-label="anchor" href="#model-selection-workflow"></a></h2>

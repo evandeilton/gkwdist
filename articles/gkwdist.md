@@ -555,7 +555,7 @@ grid(col = "gray90")
 
 ### Computational Efficiency
 
-The C++ implementation provides substantial performance gains:
+The log-likelihood functions evaluate the sum directly in C++:
 
 ``` r
 
@@ -572,8 +572,8 @@ system.time({
   cpp_ll <- llkw(c(2, 3), data_large)
 })
 
-# Typical result: the C++ log-likelihood is about 3x faster than
-# accumulating the density in R (n = 10,000)
+# Typical result: llkw() is two to three times faster than summing the
+# log of the density in R (n = 10,000)
 ```
 
 ------------------------------------------------------------------------

@@ -4,8 +4,7 @@ The gkwdist package provides a comprehensive, high-performance
 implementation of the five-parameter Generalized Kumaraswamy (GKw)
 distribution and its seven nested sub-families for modeling bounded
 continuous data on the unit interval \\(0,1)\\. All distribution and
-likelihood functions are implemented in **C++** via RcppArmadillo for
-maximum computational efficiency.
+likelihood functions are implemented in **C++** via RcppArmadillo.
 
 ## Details
 
@@ -252,33 +251,27 @@ Compared to the classical Beta distribution, the GKw family offers:
 
 - Closed-form CDF and quantile for some sub-models (Kw, EKw, KKw)
 
-- Computational efficiency via C++ implementation
+- Analytical score and Hessian for every member
 
 - Easy parameter interpretation through nested structure
 
-- Superior performance for extreme parameter values
-
 ## Performance
 
-All functions are implemented in C++ using RcppArmadillo, providing:
+All functions are implemented in C++ using RcppArmadillo and run in time
+linear in the sample size. Evaluating a density or a log-likelihood
+costs about the same as vectorized R code; the gain is in the analytical
+derivatives, which replace numerical differentiation.
 
-- 10-100× speedup over pure R implementations
+Indicative timings on one machine, which vary with hardware:
 
-- Linear scaling with sample size
+- Log-likelihood at \\n = 10^6\\: under 100 ms for every family
 
-- Optimized memory allocation
+- Gradient and Hessian of the GKw log-likelihood: about 1.4 and 2.2
+  times the cost of the log-likelihood itself
 
-- Numerical stability for extreme parameter values
-
-- Efficient vectorized operations
-
-Typical benchmarks on modern hardware:
-
-- Density evaluation: \\\>10^7\\ evaluations per second
-
-- Log-likelihood: \\n = 10^6\\ observations in \\\<100\\ms
-
-- Gradient computation: \\\<5\\× slower than log-likelihood
+- Against Richardson extrapolation (numDeriv) at \\n = 20000\\: the GKw
+  gradient is about 28 times faster and the Hessian about 54 times
+  faster
 
 ## Model Selection Workflow
 

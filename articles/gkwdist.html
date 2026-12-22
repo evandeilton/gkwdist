@@ -68,7 +68,7 @@
                         <h4 data-toc-skip class="author">José
 Evandeilton Lopes</h4>
             
-            <h4 data-toc-skip class="date">2026-12-21</h4>
+            <h4 data-toc-skip class="date">2026-12-22</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/evandeilton/gkwdist/blob/main/vignettes/gkwdist.Rmd" class="external-link"><code>vignettes/gkwdist.Rmd</code></a></small>
       <div class="d-none name"><code>gkwdist.Rmd</code></div>
@@ -716,7 +716,7 @@ uncertainty of parameter estimates.</p>
 <div class="section level3">
 <h3 id="computational-efficiency">Computational Efficiency<a class="anchor" aria-label="anchor" href="#computational-efficiency"></a>
 </h3>
-<p>The C++ implementation provides substantial performance gains:</p>
+<p>The log-likelihood functions evaluate the sum directly in C++:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Generate large dataset</span></span>
 <span><span class="va">n_large</span> <span class="op">&lt;-</span> <span class="fl">10000</span></span>
@@ -731,8 +731,8 @@ uncertainty of parameter estimates.</p>
 <span>  <span class="va">cpp_ll</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/llkw.html">llkw</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">3</span><span class="op">)</span>, <span class="va">data_large</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Typical result: the C++ log-likelihood is about 3x faster than</span></span>
-<span><span class="co"># accumulating the density in R (n = 10,000)</span></span></code></pre></div>
+<span><span class="co"># Typical result: llkw() is two to three times faster than summing the</span></span>
+<span><span class="co"># log of the density in R (n = 10,000)</span></span></code></pre></div>
 <hr>
 </div>
 </div>
