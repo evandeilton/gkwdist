@@ -125,7 +125,7 @@ dmc <- function(x, gamma = 1, delta = 0, lambda = 1, log = FALSE) {
   }
 
   # Call C++ implementation
-  out <- .Call("_gkwdist_dmc",
+  out <- .Call(`_gkwdist_dmc`,
     as.numeric(x),
     as.numeric(gamma),
     as.numeric(delta),
@@ -248,7 +248,7 @@ pmc <- function(q, gamma = 1, delta = 0, lambda = 1, lower.tail = TRUE, log.p = 
   }
 
   # Call C++ implementation
-  out <- .Call("_gkwdist_pmc",
+  out <- .Call(`_gkwdist_pmc`,
     as.numeric(q),
     as.numeric(gamma),
     as.numeric(delta),
@@ -386,7 +386,7 @@ qmc <- function(p, gamma = 1, delta = 0, lambda = 1, lower.tail = TRUE, log.p = 
   }
 
   # Call C++ implementation
-  out <- .Call("_gkwdist_qmc",
+  out <- .Call(`_gkwdist_qmc`,
     as.numeric(p),
     as.numeric(gamma),
     as.numeric(delta),
@@ -508,7 +508,7 @@ rmc <- function(n, gamma = 1, delta = 0, lambda = 1) {
   }
 
   # Call C++ implementation
-  .Call("_gkwdist_rmc",
+  .Call(`_gkwdist_rmc`,
     as.integer(n),
     as.numeric(gamma),
     as.numeric(delta),
@@ -632,7 +632,7 @@ llmc <- function(par, data) {
   }
 
   # Call C++ implementation
-  .Call("_gkwdist_llmc",
+  .Call(`_gkwdist_llmc`,
     as.numeric(par),
     as.numeric(data),
     PACKAGE = "gkwdist"
@@ -745,7 +745,7 @@ grmc <- function(par, data) {
   }
 
   # Call C++ implementation
-  .Call("_gkwdist_grmc",
+  .Call(`_gkwdist_grmc`,
     as.numeric(par),
     as.numeric(data),
     PACKAGE = "gkwdist"
@@ -874,7 +874,7 @@ hsmc <- function(par, data) {
   }
 
   # Call C++ implementation
-  .Call("_gkwdist_hsmc",
+  .Call(`_gkwdist_hsmc`,
     as.numeric(par),
     as.numeric(data),
     PACKAGE = "gkwdist"
@@ -946,7 +946,7 @@ fimc <- function(par, n = 1) {
     stop("'n' must be a single positive finite number")
   }
 
-  .Call("_gkwdist_fimc",
+  .Call(`_gkwdist_fimc`,
     as.numeric(par),
     as.double(n),
     PACKAGE = "gkwdist"

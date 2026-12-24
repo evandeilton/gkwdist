@@ -104,6 +104,10 @@ jobs:
   # ASan + UBSan in R-hub's clang-asan container, where R itself is instrumented.
   # This is the only way to get AddressSanitizer coverage (heap overflows,
   # use-after-free), which the stock-R job above cannot provide.
+  #
+  # The same matrix runs R CMD check in R-hub's nold container. Test tolerances
+  # must hold there: a reference comparison allows for the conditioning of the
+  # case, at least 8 ulp of the arguments.
   # ---------------------------------------------------------------------------
   rhub-setup:
     runs-on: ubuntu-latest
@@ -114,7 +118,9 @@ jobs:
     steps:
       - uses: r-hub/actions/setup@v1
         with:
-          config: clang-asan
+          # nold: R-devel built without long double, the CRAN noLD additional
+          # check; R's own math routines round differently there.
+          config: clang-asan,nold
         id: rhub-setup
 
   clang-asan:

@@ -20,7 +20,9 @@ d <- 11477.055220534205; l <- 2.7249213901723821e-53
 test_that("pgkw matches the reference in both tails at gamma = 7.3e54", {
   expect_rel(pgkw(0.6207089, a, b, g, d, l), 0.24999994479427409)
   expect_rel(pgkw(0.6207089, a, b, g, d, l, lower.tail = FALSE), 0.75000005520572591)
-  expect_rel(pgkw(0.3, a, b, g, d, l), 0.0047430116198292890)
+  # 2.6 sd into the lower tail the CDF has condition number about 310 in gamma,
+  # delta and lambda: one ulp of an argument moves it by 5e-14
+  expect_rel(pgkw(0.3, a, b, g, d, l), 0.0047430116198292890, tol = 1e-12)
 })
 
 test_that("qgkw matches the reference at gamma = 7.3e54", {
@@ -29,9 +31,9 @@ test_that("qgkw matches the reference at gamma = 7.3e54", {
 })
 
 test_that("dgkw(log = TRUE) keeps its digits at gamma = 7.3e54", {
-  # The kernel's terms reach 1.4e6 here; the bound is the rounding of 1 - z
-  # times the slope of the log density in log(1 - z), about 280.
-  expect_lt(abs(dgkw(0.3, a, b, g, d, l, log = TRUE) - (-2.2430490322608776)), 1e-13)
+  # The kernel's terms reach 1.4e6 here; the log density has slope about 280
+  # in log(1 - z), so one ulp of gamma, delta or lambda moves it by 4e-14.
+  expect_lt(abs(dgkw(0.3, a, b, g, d, l, log = TRUE) - (-2.2430490322608776)), 1e-12)
 })
 
 test_that("the lower tail is 0 where the upper tail is 1", {

@@ -119,7 +119,7 @@ dekw <- function(x, alpha = 1, beta = 1, lambda = 1, log = FALSE) {
     stop("'log' must be a single logical value")
   }
 
-  out <- .Call("_gkwdist_dekw",
+  out <- .Call(`_gkwdist_dekw`,
     as.numeric(x),
     as.numeric(alpha),
     as.numeric(beta),
@@ -242,7 +242,7 @@ pekw <- function(q, alpha = 1, beta = 1, lambda = 1, lower.tail = TRUE, log.p = 
     stop("'log.p' must be a single logical value")
   }
 
-  out <- .Call("_gkwdist_pekw",
+  out <- .Call(`_gkwdist_pekw`,
     as.numeric(q),
     as.numeric(alpha),
     as.numeric(beta),
@@ -376,7 +376,7 @@ qekw <- function(p, alpha = 1, beta = 1, lambda = 1, lower.tail = TRUE, log.p = 
     warning("'p' values above 0 will produce NaN when 'log.p = TRUE'")
   }
 
-  out <- .Call("_gkwdist_qekw",
+  out <- .Call(`_gkwdist_qekw`,
     as.numeric(p),
     as.numeric(alpha),
     as.numeric(beta),
@@ -495,7 +495,7 @@ rekw <- function(n, alpha = 1, beta = 1, lambda = 1) {
     stop("'lambda' must be positive (lambda > 0)")
   }
 
-  .Call("_gkwdist_rekw",
+  .Call(`_gkwdist_rekw`,
     as.integer(n),
     as.numeric(alpha),
     as.numeric(beta),
@@ -619,7 +619,7 @@ llekw <- function(par, data) {
     warning("'data' contains values outside (0, 1)")
   }
 
-  .Call("_gkwdist_llekw",
+  .Call(`_gkwdist_llekw`,
     as.numeric(par),
     as.numeric(data),
     PACKAGE = "gkwdist"
@@ -740,7 +740,7 @@ grekw <- function(par, data) {
     stop("'data' must have at least one observation")
   }
 
-  .Call("_gkwdist_grekw",
+  .Call(`_gkwdist_grekw`,
     as.numeric(par),
     as.numeric(data),
     PACKAGE = "gkwdist"
@@ -863,7 +863,7 @@ hsekw <- function(par, data) {
     stop("'data' must have at least one observation")
   }
 
-  .Call("_gkwdist_hsekw",
+  .Call(`_gkwdist_hsekw`,
     as.numeric(par),
     as.numeric(data),
     PACKAGE = "gkwdist"
@@ -924,7 +924,7 @@ fiekw <- function(par, n = 1) {
     stop("'n' must be a single positive finite number")
   }
 
-  .Call("_gkwdist_fiekw",
+  .Call(`_gkwdist_fiekw`,
     as.numeric(par),
     as.double(n),
     PACKAGE = "gkwdist"

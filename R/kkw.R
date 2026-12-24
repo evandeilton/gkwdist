@@ -124,7 +124,7 @@ dkkw <- function(x, alpha = 1, beta = 1, delta = 0, lambda = 1, log = FALSE) {
   }
 
   # Call C++ implementation
-  out <- .Call("_gkwdist_dkkw",
+  out <- .Call(`_gkwdist_dkkw`,
     as.numeric(x),
     as.numeric(alpha),
     as.numeric(beta),
@@ -249,7 +249,7 @@ pkkw <- function(q, alpha = 1, beta = 1, delta = 0, lambda = 1, lower.tail = TRU
   }
 
   # Call C++ implementation
-  out <- .Call("_gkwdist_pkkw",
+  out <- .Call(`_gkwdist_pkkw`,
     as.numeric(q),
     as.numeric(alpha),
     as.numeric(beta),
@@ -384,7 +384,7 @@ qkkw <- function(p, alpha = 1, beta = 1, delta = 0, lambda = 1, lower.tail = TRU
   }
 
   # Call C++ implementation
-  out <- .Call("_gkwdist_qkkw",
+  out <- .Call(`_gkwdist_qkkw`,
     as.numeric(p),
     as.numeric(alpha),
     as.numeric(beta),
@@ -507,7 +507,7 @@ rkkw <- function(n, alpha = 1, beta = 1, delta = 0, lambda = 1) {
   }
 
   # Call C++ implementation
-  .Call("_gkwdist_rkkw",
+  .Call(`_gkwdist_rkkw`,
     as.integer(n),
     as.numeric(alpha),
     as.numeric(beta),
@@ -629,7 +629,7 @@ llkkw <- function(par, data) {
   }
 
   # Call C++ implementation
-  .Call("_gkwdist_llkkw",
+  .Call(`_gkwdist_llkkw`,
     as.numeric(par),
     as.numeric(data),
     PACKAGE = "gkwdist"
@@ -752,7 +752,7 @@ grkkw <- function(par, data) {
   }
 
   # Call C++ implementation
-  .Call("_gkwdist_grkkw",
+  .Call(`_gkwdist_grkkw`,
     as.numeric(par),
     as.numeric(data),
     PACKAGE = "gkwdist"
@@ -865,7 +865,7 @@ hskkw <- function(par, data) {
   }
 
   # Call C++ implementation
-  .Call("_gkwdist_hskkw",
+  .Call(`_gkwdist_hskkw`,
     as.numeric(par),
     as.numeric(data),
     PACKAGE = "gkwdist"
@@ -926,7 +926,7 @@ fikkw <- function(par, n = 1) {
     stop("'n' must be a single positive finite number")
   }
 
-  .Call("_gkwdist_fikkw",
+  .Call(`_gkwdist_fikkw`,
     as.numeric(par),
     as.double(n),
     PACKAGE = "gkwdist"

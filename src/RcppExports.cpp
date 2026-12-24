@@ -807,7 +807,9 @@ static const R_CallMethodDef CallEntries[] = {
     {NULL, NULL, 0}
 };
 
+void gkwdist_force_symbols(DllInfo* dll);
 RcppExport void R_init_gkwdist(DllInfo *dll) {
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);
+    gkwdist_force_symbols(dll);
 }

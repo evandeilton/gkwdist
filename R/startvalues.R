@@ -138,7 +138,7 @@ gkwgetstartvalues <- function(x, family = "gkw", n_starts = 5L) {
     stop("'n_starts' must be a single positive integer")
   }
 
-  .Call("_gkwdist_gkwgetstartvalues",
+  .Call(`_gkwdist_gkwgetstartvalues`,
         as.numeric(x), family, as.integer(n_starts),
         PACKAGE = "gkwdist")
 }

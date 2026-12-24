@@ -12,20 +12,20 @@
 # warns "NAs produced".
 #
 # The wrappers stop() on <= 0, NA and NaN before reaching C++, so these tests
-# reach the invalid-parameter path through .Call.
+# reach the invalid-parameter path through the internal C++ entry points.
 
 test_that("one warning per call, not one per element", {
   x <- runif(2000, 0.01, 0.99)
   n <- 0
   withCallingHandlers(
-    .Call("_gkwdist_dgkw", x, c(2, -1), 3, 1, 0, 1, FALSE, PACKAGE = "gkwdist"),
+    gkwdist:::.dgkw_cpp(x, c(2, -1), 3, 1, 0, 1, FALSE),
     warning = function(c) { n <<- n + 1; invokeRestart("muffleWarning") }
   )
   expect_equal(n, 1)
 
   n <- 0
   withCallingHandlers(
-    .Call("_gkwdist_rkw", 2000L, c(2, -1), 3, PACKAGE = "gkwdist"),
+    gkwdist:::.rkw_cpp(2000L, c(2, -1), 3),
     warning = function(c) { n <<- n + 1; invokeRestart("muffleWarning") }
   )
   expect_equal(n, 1)
@@ -51,19 +51,17 @@ test_that("the message names the value the routine actually returns", {
   }
 
   # p*, q* and r* fill NA_REAL, so they must say NAs
-  r <- grab(.Call("_gkwdist_pgkw", c(.3, .4), c(2, Inf), 3, 1, 0, 1, TRUE, FALSE,
-                  PACKAGE = "gkwdist"))
+  r <- grab(gkwdist:::.pgkw_cpp(c(.3, .4), c(2, Inf), 3, 1, 0, 1, TRUE, FALSE))
   expect_true(is.na(r$v[2]) && !is.nan(r$v[2]))
   expect_match(r$m, "NAs produced")
 
-  r <- grab(.Call("_gkwdist_rkw", 2L, c(2, Inf), 3, PACKAGE = "gkwdist"))
+  r <- grab(gkwdist:::.rkw_cpp(2L, c(2, Inf), 3))
   expect_true(is.na(r$v[2]) && !is.nan(r$v[2]))
   expect_match(r$m, "NAs produced")
 
   # dgkw leaves the fill value, 0, so it must NOT claim to have produced
   # a missing value of either kind
-  r <- grab(.Call("_gkwdist_dgkw", c(.3, .4), c(2, Inf), 3, 1, 0, 1, FALSE,
-                  PACKAGE = "gkwdist"))
+  r <- grab(gkwdist:::.dgkw_cpp(c(.3, .4), c(2, Inf), 3, 1, 0, 1, FALSE))
   expect_identical(r$v[2], 0)
   expect_false(grepl("produced", r$m))
   expect_match(r$m, "invalid parameters")
@@ -80,13 +78,11 @@ test_that("the flag does not fire on paths that are not invalid parameters", {
 
 test_that("values on the invalid-parameter path are unchanged", {
   v <- suppressWarnings(
-    .Call("_gkwdist_dgkw", c(.3, .4, .5, .6), c(2, -1), 3, 1, 0, 1, FALSE,
-          PACKAGE = "gkwdist"))
+    gkwdist:::.dgkw_cpp(c(.3, .4, .5, .6), c(2, -1), 3, 1, 0, 1, FALSE))
   expect_identical(v[c(2, 4)], c(0, 0))
   expect_true(all(v[c(1, 3)] > 0))
 
   v <- suppressWarnings(
-    .Call("_gkwdist_pgkw", c(.3, .4, .5, .6), c(2, -1), 3, 1, 0, 1, TRUE, FALSE,
-          PACKAGE = "gkwdist"))
+    gkwdist:::.pgkw_cpp(c(.3, .4, .5, .6), c(2, -1), 3, 1, 0, 1, TRUE, FALSE))
   expect_identical(v[c(2, 4)], c(NA_real_, NA_real_))
 })
