@@ -1,6 +1,19 @@
 # Changelog
 
+## gkwdist 1.1.11
+
+### Internal
+
+- Native routines are called through their registered symbols only
+  (`R_forceSymbols()`), as R-devel’s check of native routine
+  registration asks.
+- Two reference tests at `gamma = 7.3e54` allow for the conditioning of
+  the case (condition number about 300), so they hold on R built without
+  `long double`. No function changes its results.
+
 ## gkwdist 1.1.10
+
+CRAN release: 2026-12-23
 
 ### Bug fixes
 

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">gkwdist</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.10</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Released version">1.1.11</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -44,7 +44,15 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.1.10" id="gkwdist-1110">gkwdist 1.1.10<a class="anchor" aria-label="anchor" href="#gkwdist-1110"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.1.11" id="gkwdist-1111">gkwdist 1.1.11<a class="anchor" aria-label="anchor" href="#gkwdist-1111"></a></h2>
+<div class="section level3">
+<h3 id="internal-1-1-11">Internal<a class="anchor" aria-label="anchor" href="#internal-1-1-11"></a></h3>
+<ul><li>Native routines are called through their registered symbols only (<code>R_forceSymbols()</code>), as R-devel’s check of native routine registration asks.</li>
+<li>Two reference tests at <code>gamma = 7.3e54</code> allow for the conditioning of the case (condition number about 300), so they hold on R built without <code>long double</code>. No function changes its results.</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.1.10" id="gkwdist-1110">gkwdist 1.1.10<a class="anchor" aria-label="anchor" href="#gkwdist-1110"></a></h2><p class="text-muted">CRAN release: 2026-12-23</p>
 <div class="section level3">
 <h3 id="bug-fixes-1-1-10">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-1-1-10"></a></h3>
 <ul><li>
